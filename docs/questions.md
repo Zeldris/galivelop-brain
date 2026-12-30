@@ -155,3 +155,10 @@ file (format: header of scripts/questions.py). Answer by number: `questions.py a
 - Recommendation: Sí
 - Answer: sí
 - Answered: 2026-12-30
+
+## Q-18
+- Refs: BR-5
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿Cómo se cierra el filtro de secretos? a) Una última ronda acotada: arreglar solo las 7 regresiones de br-5-review-3.md quitando las excepciones que las abren (ante la duda, tapar), comprobar que nada de lo que tapaba la versión anterior se lee salvo una lista escrita, y publicar con el resto en pending.md. b) Publicar solo la primera tanda (hallazgos 1-4, 7 y 8) con N1, N4, N7 y N8 arreglados, y dejar la segunda para otra versión. c) Seguir con rondas de revisión hasta que no quede ningún medio.
+- Recommendation: a: el registro guarda el original y filtra al leer, así que tapar de más se corrige después; una fuga ya enseñada, no
