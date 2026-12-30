@@ -505,6 +505,313 @@ class Values(unittest.TestCase):
         self.assertEqual(original["password"], "hunter2x")
 
 
+class Cases(unittest.TestCase):
+    def assertLoses(self, secrets, texts):
+        """No text keeps any of these pieces."""
+        for text in texts:
+            with self.subTest(text):
+                clean = json.dumps(redact(text), ensure_ascii=False)
+                self.assertIn("[redacted:", clean)
+                for piece in secrets:
+                    self.assertNotIn(piece, clean)
+
+    def assertKeeps(self, texts):
+        for text in texts:
+            with self.subTest(text):
+                self.assertEqual(redact(text), text)
+
+
+class CommandsInPieces(Cases):
+    def test_every_secret_of_one_piece_is_hidden(self):
+        url = "https://example.com"
+        for command in (
+            ["bash", "-lc", f"API_KEY={X} curl -u ana:zorro9 {url}"],
+            ["bash", "-lc", f"curl -u ana:zorro9 {url} -H 'Authorization: Bearer {X}'"],
+            ["bash", "-lc", f"mysql -pzorro9 db; curl -u ana:{X} {url}"],
+            ["bash", "-lc", f"export DB_PASSWORD={X}; docker login -u ana -p zorro9 && redis-cli -a kpw77x"],
+            ["sh", "-c", f'echo "la contraseña es {X}" && sshpass -p zorro9 ssh host'],
+            ["env", f"API_KEY={X}", "curl", "-u", "ana:zorro9", url],
+            ["bash", "-lc", f"[redacted:API_KEY] curl -u ana:zorro9 {url}"],
+        ):
+            for value in (command, {"cmd": command}, json.dumps(command), json.dumps({"cmd": json.dumps(command)})):
+                with self.subTest(value):
+                    clean = json.dumps(redact(value))
+                    for piece in ("unter2", "zorro", "kpw"):
+                        self.assertNotIn(piece, clean)
+                    self.assertIn(command[0], clean)
+
+    def test_the_rest_of_the_piece_stays(self):
+        self.assertEqual(
+            redact(["bash", "-lc", f"API_KEY={X} curl -u ana:zorro9 https://example.com"])[2],
+            "API_KEY=[redacted:API_KEY] curl -u ana:[redacted:password] https://example.com",
+        )
+
+    def test_a_long_piece_does_not_uncover_the_others(self):
+        self.assertLoses(["zorro"], [["mysql", "-u", "root", "-pzorro", "-e", "select 1; " * 80]])
+
+    def test_an_option_and_its_value_in_a_written_list(self):
+        self.assertLoses(["unter2"], [f'["deploy", "--token", "{X}"]', f"['deploy', '--token', '{X}']"])
+
+    def test_commands_without_secrets_stay(self):
+        self.assertKeeps(
+            (
+                ["bash", "-lc", "docker run -p 8080:80 image && mkdir -p docs/metrics2"],
+                ["git", "log", "-1", "--format=%H", "a20e4ca"],
+                ["curl", "-sS", "https://example.com/a1/b2"],
+            )
+        )
+
+
+class ObjectsWithoutEnd(Cases):
+    OPENS = ('"password": {', "'password': {", '"secrets": {', '"passwordPolicy": {', '"password": [', '"token": {')
+
+    def test_what_follows_and_is_not_json_stays(self):
+        rest = "La revisión sigue en BR-5 y queda abierta\n\nOtra línea normal, con (paréntesis) y más"
+        for opens in self.OPENS:
+            for text in (
+                f"config.json:12:  {opens}\n{rest}",
+                f"@@ -1,3 +1,4 @@\n-  {opens}\n@@ -9 +9 @@\n{rest}",
+                f"el campo {opens} no cierra\n{rest}",
+                f"  {opens}\n[INFO] arranca el servicio\n{rest}",
+                f"  {opens}\n\n{rest}",
+            ):
+                with self.subTest(text):
+                    self.assertIn(rest, redact_text(text))
+                    self.assertIn("La revisión sigue", redact_text(json.dumps({"t": text}, ensure_ascii=False)))
+
+    def test_the_json_that_was_cut_is_hidden_and_the_rest_stays(self):
+        rest = "Fin de la salida.\nOtra línea normal"
+        for text in (
+            f'"password": {{\n  "a": "sindigitos",\n  "b": "{X}"\n{rest}',
+            f'"password": {{\n  "a": "sindigitos",\n\n  "b": ["{X}",\n   "zorro\n{rest}',
+            f"'password': {{\n  'a': 'sindigitos',\n  'b': \"{X}\",\n{rest}",
+            f'+  "password": {{\n+    "a": "sindigitos",\n-    "b": "{X}",\n{rest}',
+            f'12:  "password": {{\n13:    "a": "sindigitos",\n14-    "b": "{X}",\n{rest}',
+            f'a.json:12:  "password": {{\na.json-13-    "a": "sindigitos",\na.json-14-    "b": "{X}"\n{rest}',
+            f'> "password": {{\n>   "a": "sindigitos",\n>   "b": "{X}"\n{rest}',
+            f'  12\u2192"password": {{\n  13\u2192  "a": "sindigitos",\n  14\u2192  "b": "{X}"\n{rest}',
+            f'  12\t"password": {{\n  13\t  "a": "sindigitos",\n  14\t  "b": "{X}"\n{rest}',
+            f'\u2502 "password": {{\n\u2502   "a": "sindigitos",\n\u2502   "b": "{X}"\n{rest}',
+            f'"password": {{\n  ...\n  "a": "sindigitos",\n  12,\n  b = {X}\n{rest}',
+            f'"password": {{ ... "a": "sindigitos",\n  "b": """zorro\n{X}""",\n{rest}',
+            f'"passwords": [\n  sindigitos,\n  {X}\n{rest}',
+            f"'password': {{  // nota\n  a: 'sindigitos',\n  // it's\n  b: '{X}',\n{rest}",
+            f'"password": [\n  "sindigitos",\n  {{\n    "b": "{X}"\n  }},\n{rest}',
+        ):
+            for level, value in enumerate((text, json.dumps(text, ensure_ascii=False))):
+                with self.subTest(value):
+                    clean = redact_text(value)
+                    for piece in ("unter2", *LONG):
+                        self.assertNotIn(piece, clean)
+                    self.assertIn(rest if not level else "Fin de la salida.", clean)
+
+    def test_a_string_of_several_lines_does_not_end_the_object(self):
+        for text in (
+            f'"password": {{"a": "zorro\nkpw", "b": "{X}"}}, "id": "casa"',
+            f'"password": {{"a": """zorro\n}}\nkpw""", "b": "{X}"}}, "id": "casa"',
+        ):
+            with self.subTest(text):
+                self.assertEqual(redact_text(text), '"password": [redacted:password], "id": "casa"')
+
+    def test_a_quote_in_a_comment_does_not_hide_what_follows_the_object(self):
+        for text in (
+            f"{{\n  'password': {{  // it's here\n    'a': '{X}'\n  }},\n  'id': 'casa'\n}}\nFin",
+            f'{{\n  "password": {{  // 5" wide\n    "a": "{X}"\n  }},\n  \'id\': \'casa\'\n}}\nFin',
+            f"{{\n  'password': {{\n    'a': 'x',  # don't\n    'b': '{X}'\n  }},\n  'id': 'casa'\n}}\nFin",
+        ):
+            with self.subTest(text):
+                clean = redact_text(text)
+                self.assertNotIn("unter2", clean)
+                self.assertTrue(clean.endswith("  'id': 'casa'\n}\nFin"), clean)
+
+    def test_the_string_that_has_it_inside_ends_it(self):
+        self.assertIn('", "id": "casa"}', redact_text('{"t": "usa \'password\': {", "id": "casa"}'))
+        self.assertIn('", "id": "casa"}', redact_text(f'{{"t": "{{\'password\': {{\'a\': \'{X}\'", "id": "casa"}}'))
+
+
+class MoreNames(Cases):
+    NAMES = ("TEST_TOKEN", "TEST_PASS", "E2E_TEST_TOKEN", "K8S_TOKEN", "N8N_API_KEY", "N8N_ENCRYPTION_KEY", "B2B_API_KEY")
+    NAMES += ("test_token", "k8sToken", "n8nApiKey", "s3SecretKey", "INPUT_TOKEN", "last_token")
+    HEADERS = ("X-Authorization", "HTTP_AUTHORIZATION", "authorizationHeader", "authorization_header", "HTTP_COOKIE")
+
+    def test_names_with_a_digit_or_an_ordinary_word_before(self):
+        for name in self.NAMES:
+            self.assertLoses(
+                ["unter2"],
+                (f"{name}={X}", f"{name}: {X}", f'"{name}": "{X}"', f"export {name}='{X}'", {name: X}, {"env": {name: X}},
+                 [name, X], f"{name} = '{X}'", f'{{\\"{name}\\": \\"{X}\\"}}'),
+            )  # fmt: skip
+
+    def test_a_test_token_in_every_place(self):
+        self.assertLoses(
+            ["unter2"],
+            (f"- name: TEST_TOKEN\n  value: {X}", {"name": "TEST_TOKEN", "value": X}, f"| TEST_TOKEN | {X} |",
+             f'{{"name": "test_token", "value": "{X}"}}', {"name": "test_token", "value": X}, f"ENV TEST_TOKEN {X}",
+             f"setx TEST_TOKEN {X}", f"TEST_TOKEN {X}", f"authorization_code={X}"),
+        )  # fmt: skip
+        self.assertLoses(["sindigitos"], ("authorizationToken=sindigitos", "authorization_secret: sindigitos"))
+
+    def test_letters_only_in_an_environment_variable(self):
+        names = ("TEST_TOKEN", "TEST_PASS", "K8S_TOKEN", "N8N_API_KEY", "B2B_API_KEY")
+        self.assertLoses(["sindigitos"], [f"{name}=sindigitos" for name in names])
+
+    def test_headers_with_something_before_or_after(self):
+        for name in self.HEADERS:
+            self.assertLoses(
+                ["sindigitos", "zorro"],
+                (f"{name}: Digest zorro sindigitos", f'"{name}": "Bearer zorro sindigitos"', f"{name}='Basic sindigitos'",
+                 {name: "Bearer sindigitos"}, f"curl -H '{name}: Bearer sindigitos' https://example.com"),
+            )  # fmt: skip
+
+    def test_counts_marks_and_results_stay(self):
+        self.assertKeeps(
+            (
+                "max_token: 128000, eos_token: 50256, last_token: 1234567",
+                "MAX_TOKEN=128000",
+                'pad_token: "<pad>", first_token: "Respuesta"',  # gw-allow-secret
+                {"max_token": 128000, "eos_token": 50256, "test_pass": 57, "first_token": "Respuesta"},  # gw-allow-secret
+                "test_pass: 57, test_fail: 0",
+                "authorization_url: https://example.com/a1/b2",
+                {"authorization_endpoint": "https://example.com/a1", "authorization_required": True},
+                "k8s y n8n corren en el puerto 8080",
+            )
+        )
+
+
+HEX = "a20e4ca0d1f2b3c4d5e6f7a8b9c0d1e2f3a4b5c6"
+UUID = "123e4567-e89b-12d3-a456-426614174000"
+
+
+class Digests(Cases):
+    def test_the_value_of_a_token_or_a_key_is_not_a_commit(self):
+        for value in (HEX, UUID, UUID.upper(), HEX + HEX[:24]):
+            self.assertLoses(
+                [value],
+                (
+                    *(f"{name}: {value}" for name in ("token", "clave", "api key", "api_key", "secreto", "**Token**", "auth")),
+                    *(f'{{"{name}": "{value}", "n": 1}}' for name in ("token", "clave", "apiKey", "tokens")),
+                    f'{{\\"token\\": \\"{value}\\"}}',
+                    f'{{"tokens": ["{value}"]}}',
+                    f"token={value}",
+                    f"token = '{value}'",
+                    f"https://example.com/?token={value}&page=2",
+                    f"deploy --token {value}",
+                    f"deploy --token={value} --force",
+                    f"deploy --token '{value}'",
+                    f'["deploy", "--token", "{value}"]',
+                    ["deploy", "--token", value],
+                    f"el token es {value}",
+                    f"el token de prueba es {value}, apúntalo",
+                    f"la api key es {value}",
+                    f"la clave del router es `{value}`",
+                    f"the API key is {value}.",
+                    f"mi api_key es {value}",
+                    f"{value} es el token",
+                    f"usa {value} como clave",
+                    f"token {value}",
+                    f"| token | {value} |",
+                    f"| usuario | token |\n|---|---|\n| ana | {value} |",
+                    f"<token>{value}</token>",
+                    f"DEEPL_KEY={value}",
+                    f'"token": [\n  "{value}"\n]',
+                    f'"token": {{"value": "{value}"}}',
+                ),
+            )
+
+    def test_commits_and_identifiers_stay(self):
+        for value in (HEX, UUID):
+            self.assertKeeps(
+                (
+                    f"commit {value}",
+                    f"key: {value}",
+                    {"key": value, "id": value},
+                    f'{{"key": "{value}", "sha": "{value}"}}',
+                    f"el token se quitó en el commit: {value}",
+                    f"token id: {value}",
+                    f"{value} for auth",
+                    f"API_KEY ya no se lee desde el commit {value}",
+                )
+            )
+
+
+class CallsAndReferences(Cases):
+    def test_a_value_that_only_begins_like_one_is_hidden_whole(self):
+        values = ("zorro(kpw)largo", "zorro(kpw)!largo", "zorro(horse)kpw(battery)largo", 'zorro["kpw"]largo', "zorro(kpw),largo")
+        values += ("any,zorro", "none:zorro", "text)zorro", "str,zorro!kpw", "null[zorro", "zorro.kpw.largo", "zorro.horse")
+        values += ("zorro(kpw", "zorro2(kpw)", "(zorro:kpw", "{zorro:kpw}largo", "(zorro)kpw", "zorro(8)", "zorro(kpw}")
+        for name in ("password", "DB_PASSWORD", "contraseña", "API_KEY", "client_secret"):
+            self.assertLoses(LONG, [form for v in values for form in (f"{name}={v}", f"{name}: {v}", f"{name} = {v}\nuser: ana")])
+        self.assertLoses(LONG, [f"mysql --password {v} db" for v in values if '"' not in v])
+
+    def test_an_ordinary_name_too(self):
+        values = (f"{X}(kpw)", f"zorro(kpw){X}", f"any,{X}", f"none:{X}")
+        self.assertLoses(["unter2"], [f"{name}: {v}" for name in ("token", "clave", "TOKEN") for v in values])
+
+    def test_a_key_after_a_word_that_says_nothing(self):
+        self.assertLoses(["unter2"], (f"password: none {X}", f"password: any, {X}", f"password: none; {X}", f"password = config.value or '{X}'"))
+
+    def test_code_that_reads_a_secret_stays(self):
+        self.assertKeeps(
+            (
+                "password = getpass()",
+                "password = args.password  # la de siempre",
+                "password = hashlib.sha256(raw).hexdigest()",
+                "password = b64decode(raw).decode().strip()",
+                "connect(user=user, password=getpass(), timeout=3)",
+                "connect(password=read(path),user=ana)",
+                "connect(password=settings.db.value, user=ana)",
+                "{password:null,user:1}",
+                '{"password": null, "id": "toolu01AbC9"}',
+                "def f(password:str,user:str)->bool:",
+                "def f(password: str) -> None:",
+                "password: string; user: string;",
+                "password: none.",
+                '{"text": "password: null,"}',
+                '{"text": "password: process.env.DB_PASSWORD,"}',
+                "password: z.string().min(8)",
+                "passwords: string[]",
+                'password = os.environ["DB_PASSWORD"].strip()',
+                "password = this.form.password || null",
+            )
+        )
+
+
+class WrittenLineBreaks(Cases):
+    def test_a_backslash_and_a_letter_do_not_cut_the_value(self):
+        for sign in ("\\n", "\\t", "\\r", "\\\\n", "\\u000a"):
+            value = f"horse{sign}{X}{sign}zorro9"
+            plain = (f"DB_PASSWORD={value}", f"password: {value}", f"API_KEY={value}", f"export API_KEY='{value}'",
+                     f"token: horse7{sign}{X}{sign}zorro9", f"mysql -u root -p{value} db", f"mysql -u root '-p{value}' db",
+                     f'curl -u "ana:{value}" https://example.com', f"curl -u ana:{value} https://example.com",
+                     f'docker run -e "DB_PASSWORD={value}" image', f"la contraseña es {value}", f"Cookie: a={value}",
+                     f'password = "{value}', f'"password": "{value}', f"password = '{value}", f"deploy --token {value}")  # fmt: skip
+            self.assertLoses(["horse", "unter2", "zorro"], plain)
+            self.assertLoses(["horse", "unter2", "zorro"], [json.dumps({"text": t}) for t in plain])
+            self.assertLoses(["horse", "unter2", "zorro"], [json.dumps(json.dumps({"text": t})) for t in plain])
+        self.assertLoses(["horse", "zorro"], [["mysql", "-u", "root", "-phorse\\nzorro"]])
+
+    def test_a_long_quoted_value_is_hidden_to_its_end(self):
+        self.assertLoses(["zorro"], [json.dumps({"id": 1, "password": "a\n" * 900 + "zorro"})[:-end] for end in (1, 2)])
+
+    def test_in_an_escaped_string_they_end_the_line(self):
+        text = f"password: {X}\nLuego sigue la tarea\n\tAPI_KEY={X}\nfin"
+        for value in (json.dumps(text), json.dumps({"text": text}), json.dumps(json.dumps({"text": text})), f"print({text!r})"):
+            with self.subTest(value):
+                clean = redact_text(value)
+                self.assertNotIn("unter2", clean)
+                self.assertIn("nLuego sigue la tarea", clean)
+                self.assertIn("nfin", clean)
+
+    def test_ordinary_text_with_them_stays(self):
+        self.assertKeeps(
+            (
+                "separa con \\n y mira el token del paso 2",
+                'print("total\\nclave: check\\nvalor: 3")',
+                "text.split('\\n') quita la clave vacía",
+            )
+        )
+
+
 class Behaviour(unittest.TestCase):
     def test_filtering_twice_changes_nothing(self):
         text = "\n".join([*known_formats().values(), "password: hunter2x", "la contraseña es hunter2x"])
@@ -525,6 +832,8 @@ class Behaviour(unittest.TestCase):
         pieces += ["`", "|", "\\", '\\"', "\\n", "[", "(", "{", "<", "@", "x9 ", "a9", "\x1b[1m", "Bearer ", "-u=", "Cookie: "]
         pieces += ["mysql -p ", "curl -u a", "| password |\n|---|\n", "<password>", "password: |\n ", "password: a b "]
         pieces += ['{"password": ', '"password": {', '"token": {', '{"auth": [', '"password": {}', '{\\"password\\": ']
+        pieces += ['"password": {\n', '"password": {\nx\n', '"token": {\nx\n', "'password': {'", "'password': {\"\n", "API_KEY=a( "]
+        pieces += ["password=a(", "password=a(b).", "password=a.b", "password=any,", "API_KEY=x\\n", "\\\\n", "('", '(\\"', "password='\\n"]
         separators = (" ", "=", ": ", "|", '"', '="', ":[", "\n", " is ", " es ", '\\":\\"')
         pieces += [name + sep for name in ("password", "token", "API_KEY") for sep in separators]
         starts = ["", "password is", "password: |\n", "-u ", "token ", "clave: ", "<password ", "https://a:", "Cookie: "]
