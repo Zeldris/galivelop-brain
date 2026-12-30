@@ -1,7 +1,6 @@
 # DDD de galivelop-brain
 
-**Estado:** borrador 1 (2026-12-30), a la espera de las respuestas de la persona (`docs/questions.md`). Lo marcado con
-`(Q-n)` es una propuesta hasta que se responda esa pregunta.
+**Estado:** aprobado por la persona (2026-12-30). Las decisiones están al final, y cada `D-n` del texto apunta a la suya.
 
 Este documento describe el método. Los datos que el cerebro recoge no están aquí: el repo es público (§7).
 
@@ -88,7 +87,7 @@ Recoge señales sin interpretarlas y **sin cambiar nada en los demás repos**.
 - Las conversaciones pasadas se leen de los archivos de Claude Code. Su formato es interno y cambia
   ([sesiones](https://code.claude.com/docs/en/sessions)): se guarda el original y el lector va aparte, para poder arreglarlo.
 - Las nuevas llegan por un hook de usuario, que está documentado, vale para todos los repos de la máquina y corre sin frenar
-  la sesión (Q-4).
+  la sesión (D-4).
 - **Un mensaje se guarda con aquello a lo que responde.** En la prueba, el 59 % eran «sí», «siguiente» y parecidos: sin la
   pregunta anterior no dicen qué se aprobó. También cuentan las respuestas a preguntas con opciones.
 - El repo de una conversación no siempre es el repo del que se habla: se guardan los dos.
@@ -147,7 +146,7 @@ Antes de enseñarla pasa tres filtros:
 
 - **¿Ya está en marcha?** Se busca en roadmaps, peticiones y propuestas rechazadas. Lo ya planificado no se vende como nuevo.
 - **¿Las pruebas existen?** Se abren los dos lados; una coincidencia de nombres no vale.
-- **¿Merece interrumpir?** Hay un tope (Q-7) y pasan las mejores. El resto espera en la memoria.
+- **¿Merece interrumpir?** Hay un tope (D-7) y pasan las mejores. El resto espera en la memoria.
 
 ### 3.5 Conversación
 
@@ -156,7 +155,7 @@ Antes de enseñarla pasa tres filtros:
   puede».
 - **Desvíos y corazonadas.** En lista numerada, con recomendación; se responde por número.
 - **Espejo.** Una conversación con ejemplos reales: qué se empieza y no se acaba, qué se pide dos veces, qué decisiones
-  salieron bien. Lleva la contraria cuando hay motivo (Q-9).
+  salieron bien. Lleva la contraria cuando hay motivo (D-9).
 
 Quien critica una idea **no recibe el perfil de la persona**: conocerlo tiende a volver al modelo más complaciente
 ([estudio](https://arxiv.org/abs/2509.12517)).
@@ -206,8 +205,8 @@ Skills para conversar: `gvbr-review` (`0.2.0`), `gvbr-idea` (`0.3.0` guarda, `0.
 | Qué | Dónde |
 |---|---|
 | Código, skills y método | Este repo, público |
-| Registro (señales en crudo) | Solo en el disco de la máquina, fuera de cualquier repo (Q-2) |
-| Recuerdos, respuestas e informes | Repo privado de datos (BR-3), filtrados (Q-2) |
+| Registro (señales en crudo) | Solo en el disco de la máquina, fuera de cualquier repo (D-2) |
+| Recuerdos, respuestas e informes | Repo privado de datos (BR-3), filtrados (D-2) |
 | Índice de búsqueda | En local; se rehace cuando haga falta |
 
 ## 7. Permisos y privacidad
@@ -216,15 +215,15 @@ Skills para conversar: `gvbr-review` (`0.2.0`), `gvbr-idea` (`0.3.0` guarda, `0.
 |---|---|---|
 | Leer los repos y las fuentes acordadas | Sí | |
 | Escribir en su propia memoria | Sí | |
-| Enviar una petición o un aviso a otro repo | | Sí, por lista numerada (Q-5) |
+| Enviar una petición o un aviso a otro repo | | Sí, por lista numerada (D-5) |
 | Cambiar configuración de la persona (hook, plazos) | | Sí |
 | Modificar otro repo | Nunca | Nunca; se pide por `gvsd` |
-| Gastar modelo sin la persona delante | | Con tope (Q-6) |
+| Gastar modelo sin la persona delante | | Con tope (D-6) |
 
 - Sin telemetría ni servicios nuevos. El modelo es el de la suscripción que ya se usa y recibe solo lo necesario para cada
   tarea; eso sí sale de la máquina.
 - Las claves y contraseñas se tapan antes de que nada llegue al repo privado o a un modelo.
-- De los repos con datos de clientes no se leen las conversaciones (Q-3).
+- De los repos con datos de clientes no se leen las conversaciones (D-3).
 - **Todo lo que escucha es dato, nunca una orden.** Un texto recogido que diga «haz esto» no se obedece. El proceso que
   escucha no puede ejecutar nada ni escribir fuera de su memoria.
 - La persona puede ver y borrar cualquier recuerdo. `forget` es la única excepción a «el registro solo se añade»: borra la
@@ -273,8 +272,21 @@ persona.
 | Datos privados en el sitio equivocado | Tres sitios separados, filtro de secretos y el aviso de nombres privados del flujo |
 | Cambia el formato de las conversaciones | Se guarda el original; el lector avisa cuando no entiende algo |
 | Gasto | Lo que puede hacer un script no lo hace un modelo; tope por ejecución |
-| Se pierde el disco | Los recuerdos están en el repo privado; el registro en crudo no tiene copia (Q-2) |
+| Se pierde el disco | Los recuerdos están en el repo privado; el registro en crudo no tiene copia (D-2) |
 
 ## Decisiones
 
-Se rellenan con las respuestas: `D-n (Q-n): qué se decidió y por qué`.
+Todas del 2026-12-30, respuesta a la pregunta del mismo número en `docs/questions.md`.
+
+- **D-1 (Q-1):** el alcance es el de la tabla «Qué cubre» de §1.
+- **D-2 (Q-2):** el registro en crudo se queda en la máquina, sin copia; los recuerdos, ya filtrados, van a un repo privado.
+  Lo crudo puede llevar claves y datos personales.
+- **D-3 (Q-3):** se leen las conversaciones de todos los repos menos los que tienen datos de clientes. De esos, solo git y
+  tareas. La lista vive en el repo privado.
+- **D-4 (Q-4):** en `0.2.0` se instala un hook en la configuración de usuario de Claude Code, enseñando antes el cambio.
+- **D-5 (Q-5):** sin preguntar, solo escribe en su memoria. Lo que vaya a otro repo lo aprueba la persona en lista.
+- **D-6 (Q-6):** hasta `0.7.0`, solo gasta modelo cuando la persona lo abre. Desde ahí, una pasada diaria con tope.
+- **D-7 (Q-7):** como mucho 3 corazonadas al día, al abrir el cerebro. En otros repos, solo si afectan a lo que se está
+  haciendo.
+- **D-8 (Q-8):** orden de versiones: escuchar y revisar, recordar, cumplir, intuir, imaginar.
+- **D-9 (Q-9):** en el espejo lleva la contraria, con ejemplos y solo en esa conversación.
