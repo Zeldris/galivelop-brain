@@ -1028,6 +1028,27 @@ class WhatWasHiddenStaysHidden(Cases):
         self.assertLoses([W], (f'API_KEY=$(cat x) "{W}"', f"API_KEY=$(cat x) password={W}"))
         self.assertLoses(["gris77"], ("API_KEY = os.getenv('X', 'lobo\"gris77')",))
 
+    def test_a_group_with_a_space_after_it_opens(self):
+        self.assertLoses(
+            ["unter2", "x9y8z7w"],
+            (f"API_KEYS=( {X} x9y8z7w )", f"passwords: [ {X}, x9y8z7w ]", f"password = ( {X} )", f"password = $( {X} )"),
+        )  # fmt: skip
+
+    def test_a_group_with_something_after_it_closes(self):
+        for text in (
+            f'password = {{ "prod": "{W}", "dev": "{X}" }}[env]',
+            f'API_KEYS = [\n    "{W}",\n    "{X}",\n].map(x => x)',
+            f'{{ password: [ "{W}" ] }}',
+            f'passwords = ["{X}",\n "{W}"][i]',
+        ):
+            self.assertLoses([W, "unter2"], (text, json.dumps({"t": text}), json.dumps({"t": json.dumps({"t": text})})))
+
+    def test_an_exclamation_mark_in_code_is_not_a_tag(self):
+        for text in ('if (!secret || !x) return "queda"', "API_KEY=!a1; cd queda && make"):
+            with self.subTest(text):
+                self.assertIn("queda", redact_text(text))
+        self.assertLoses(["unter2"], (f"API_KEY: !secret {X}", f"API_KEY: !vault {X}", f"API_KEY=!{X}"))
+
     def test_all_that_may_be_read_now_and_was_hidden_before(self):
         """The whole list, one example of each kind, compared with the filter of 1fdc727: a kind that is not here is a leak."""
         accepted = {

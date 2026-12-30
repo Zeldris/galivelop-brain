@@ -168,6 +168,8 @@ def _holds_secrets(name: str) -> bool:
 _QUOTE = re.compile(r"""\0*(\"\"\"|\'\'\'|["'`])""")
 # After its closing quote a value can go on: 'ab'\''cd', ""ab"".
 _GOES_ON = re.compile(r"""(?:[\w$]|\\?['"]+[\w$\\])[^\s,;)\]}<]{0,1000}""")
+# A YAML tag and its value: `!secret x`, not `!x) return`.
+_TAG = re.compile(r"![\w!:/.-]+[ \t]+[^\s|&=)]")
 # A quote, a comma or a semicolon can be in the middle of a value, not at its end.
 _WORD = re.compile(r"""(?:[^\s"'`,;\ue000]++|[,;"'`](?![\s"'`,;:)\]}\0]|\Z))+""")
 # Where a password without quotes ends before its line does: another field, an option, a shell operator, the quote around it
@@ -795,16 +797,16 @@ class _Finder:
                 within = end or self.first_closer(at)
                 fields = re.match(r".\s*\w+\??:" + ("" if end else r"[ ]"), view[at : at + 60])
                 if fields or self.has_literal(at, within):
+                    self.literals(at, within, name)  # also if something goes on after it closes: `{ "a": "x" }[env]`
                     if not end or _ALONE_CALL.match(view, end) or _OTHERWISE.match(view, end):
-                        self.literals(at, within, name)
                         return end or end_of_line
             piece, whole = self.call(at) if view[at : at + 1] not in ("[", "{", "(") else (end or at, False)
             if whole:
                 return self.literals(at, max(piece, end_of_line), name)
             piece = min(piece, end_of_line)
             if piece > at and self.rest_end < end_of_line:  # what goes on after the call, once in each line
-                self.seen = min(self.seen, piece)
-                self.near(piece, end_of_line, name, joined=True)
+                self.seen = min(self.seen, at)  # and what is inside: `KEYS=( x y )`
+                self.near(at, end_of_line, name, joined=True)
                 self.rest_end = self.literals(piece, end_of_line, name)
         opens = _OPENS_LIST.match(view, at) if kind == "ordinary" else None
         if opens:  # `token = ["x"]`: the bracket and the quote stay
@@ -832,7 +834,8 @@ class _Finder:
             return self.hide_word(at, end_of_word, name)
         if kind != "password":
             # In YAML the value goes after a tag: `API_KEY: !secret x`.
-            return self.hide(at, end_of_line if view[at] == "!" else end_of_word, name)
+            tag = view[max(0, at - 9) : at].rstrip(_BLANK + " ").endswith(":") and _TAG.match(view, at)
+            return self.hide(at, end_of_line if tag else end_of_word, name)
         # `printf "password=%s\\n" "$x"; make`: what is after the string is not of the value.
         for quote in (self.opened(at, sign) for sign in "\"'") if self.written else ():
             if quote is not None and not view[quote - 1 : quote].isalnum():  # not an apostrophe
