@@ -9,9 +9,9 @@
 | Campo | Valor |
 |---|---|
 | **Rama** | `claude/0.2.0-registro` (sale de `v/0.2.0`, que sale de `main`) |
-| **Fase / tarea** | `0.1.0` publicada. Empieza `0.2.0` «Primera semana» con BR-5, sin nada hecho todavía |
+| **Fase / tarea** | BR-5, escrito y con tests: paquete `gvbr/` (`registry.py`, `redact.py`, `cli.py` con `gvbr forget`). Falta su revisión (fase 1) y el PR a `v/0.2.0`. Presupuesto de compactaciones: 1 |
 | **Último punto estable** | `ebffc49`: PR #6 (`v/0.1.0`) fusionado en `main`, con el CI en verde y la etiqueta `v0.1.0` |
-| **Siguiente paso** | BR-5: registro de solo añadir, filtro de secretos y `gvbr forget` (I-1, I-2, I-6), según `docs/ddd.md` §3.2, §6 y §7. Es el primer código: sus tests entran en `check` de `.claude/gw.json` |
+| **Siguiente paso** | Revisar el diff de BR-5 contra `origin/v/0.2.0`, arreglar lo grave o medio, y PR a `v/0.2.0`. Después, BR-6 |
 | **Check** | `bash .claude/gw/scripts/check.sh`: verde |
 
 ## Para la próxima publicación
