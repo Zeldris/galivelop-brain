@@ -9,9 +9,9 @@
 | Campo | Valor |
 |---|---|
 | **Rama** | `claude/0.2.0-registro` (sale de `v/0.2.0`, que sale de `main`) |
-| **Fase / tarea** | BR-5: escrito. Los arreglos de la primera revisión están subidos (`8617cdd`, `44bdab2`, CI en verde). La segunda da el registro por bueno y encuentra 4 graves y 7 medios en el filtro: [`docs/records/br-5-review-2.md`](records/br-5-review-2.md). Ninguno arreglado aún. Presupuesto de compactaciones: 1 |
+| **Fase / tarea** | BR-5: el registro está bien. El filtro sigue en `agent/BR-5-filtro` (`1f84d30`, subida, sin fusionar): los 11 hallazgos de la segunda revisión, 8 arreglados y 3 a medias, pero con 7 regresiones, 2 de ellas graves: [`docs/records/br-5-review-3.md`](records/br-5-review-3.md). Presupuesto de compactaciones: 1 |
 | **Último punto estable** | `ebffc49`: PR #6 (`v/0.1.0`) fusionado en `main`, con el CI en verde y la etiqueta `v0.1.0` |
-| **Siguiente paso** | Arreglar en `gvbr/redact.py` los graves y medios de ese archivo (subagente `gw-worker`, `opus`; primero los tests, y quitar excepciones antes que añadir), con `Findings: 11`. Revisar solo ese diff y abrir el PR a `v/0.2.0`. Después, BR-6 |
+| **Siguiente paso** | Última ronda del filtro, acotada (Q-18, a), en `agent/BR-5-filtro`: arreglar solo las 7 regresiones de `br-5-review-3.md` quitando excepciones (ante la duda, tapar) y comprobar contra `1fdc727` que nada de lo que tapaba se lee, salvo una lista escrita. El resto, a `pending.md`. Luego, PR a `v/0.2.0`. Después, BR-6 |
 | **Check** | `bash .claude/gw/scripts/check.sh`: verde |
 
 ## Para la próxima publicación
