@@ -9,9 +9,9 @@
 | Campo | Valor |
 |---|---|
 | **Rama** | `claude/0.1.0-ddd` (sale de `v/0.1.0`) |
-| **Fase / tarea** | BR-2: DDD, sin borrador todavía. La persona quiere que la primera semana sea una **revisión del taller**: si los repos se comunican bien, si están sincronizados, si cumplen lo que piden y si falta algún repo |
+| **Fase / tarea** | BR-2: DDD. Investigación hecha y borrador 1 en `docs/ddd.md`; faltan las respuestas de la persona a `docs/questions.md` |
 | **Último punto estable** | `92fff1f`: PR #1 (BR-1) fusionado en `v/0.1.0`, con el CI en verde |
-| **Siguiente paso** | Leer los informes de `.git/gw/BR-2/` (solo en local: productos, generadores y señales; el que falte se repite con un subagente), escribir el borrador de `docs/ddd.md` con la forma del de `galivelop-system-health` y pasar a la persona las preguntas numeradas |
+| **Siguiente paso** | Con las respuestas (`questions.py answer`), escribir el DDD final con sus decisiones `D-n`, pasar los términos a `GLOSSARY.md` y las versiones a `docs/roadmap.md`, y abrir el PR a `v/0.1.0`. Los informes de la investigación están solo en local, en `.git/gw/BR-2/` |
 | **Check** | `python3 .claude/gw/scripts/config.py validate`, `python3 .claude/gw/scripts/md-links.py`, `python3 .claude/gw/scripts/agent-map.py`, `python3 .claude/gw/scripts/ci-local.py --validate`, `python3 .claude/gw/scripts/tests-after-main.py`, `python3 .claude/gw/scripts/handoff.py preflight`: verde |
 
 ## Para la próxima publicación

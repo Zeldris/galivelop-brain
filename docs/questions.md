@@ -1,0 +1,67 @@
+# Questions
+
+Questions for the user, one entry each; `python3 .claude/gw/scripts/questions.py` reads and rewrites this
+file (format: header of scripts/questions.py). Answer by number: `questions.py answer "5. a, 6. ok"`.
+
+## Q-1
+- Refs: BR-2
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿El alcance de docs/ddd.md §1 (la tabla «Qué cubre») recoge todo lo que tienes en mente?
+- Recommendation: Sí
+
+## Q-2
+- Refs: BR-2
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿Dónde se guarda la memoria?
+- Recommendation: En crudo solo en esta máquina; lo ya filtrado, en un repo privado
+
+## Q-3
+- Refs: BR-2
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿De qué repos se leen las conversaciones?
+- Recommendation: De todos menos los que tienen datos de clientes; de esos, solo git y tareas
+
+## Q-4
+- Refs: BR-2
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿Se instala un hook en la configuración de usuario de Claude Code, para escuchar todas las sesiones de la máquina?
+- Recommendation: Sí, en 0.2.0 y enseñando antes el cambio
+
+## Q-5
+- Refs: BR-2
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿Qué puede hacer sin preguntar?
+- Recommendation: Solo escribe en su memoria; lo que vaya a otro repo lo apruebas en lista
+
+## Q-6
+- Refs: BR-2
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿Cuándo puede gastar modelo por su cuenta?
+- Recommendation: Hasta 0.7.0, solo cuando lo abres; luego, una pasada diaria con tope
+
+## Q-7
+- Refs: BR-2
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿Cuántas corazonadas y dónde?
+- Recommendation: Como mucho 3 al día, al abrir el cerebro; en otros repos, solo si afecta a lo que estás haciendo
+
+## Q-8
+- Refs: BR-2
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿Vale el orden de versiones de docs/ddd.md §9?
+- Recommendation: Sí: escuchar y revisar, recordar, cumplir, intuir, imaginar
+
+## Q-9
+- Refs: BR-2
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿Quieres que en el espejo te lleve la contraria?
+- Recommendation: Sí, con ejemplos y solo en esa conversación
