@@ -24,14 +24,14 @@ Las versiones siguientes salen de [ddd.md](ddd.md) §9, donde está cuándo se c
 | BR-5 | Registro de solo añadir, filtro de secretos y `gvbr forget` (I-1, I-2, I-6) | pendiente |
 | BR-6 | `gvbr listen` y `gvbr coverage`: git, conversaciones, `gvsd`, documentos del flujo y GitHub (I-5, I-7, I-8) | pendiente |
 | BR-7 | Hook de usuario para las sesiones nuevas, enseñado antes a la persona (D-4) | pendiente |
-| BR-8 | `gvbr review`: comunicación, sincronía y cumplimiento con scripts; `gvbr answer` | pendiente |
+| BR-8 | `gvbr review`: comunicación, sincronía y cumplimiento con scripts; `gvbr answer` (I-12) | pendiente |
 | BR-9 | Skill `gvbr-review`: conversar el informe y buscar si falta algún repo | pendiente |
 
 ## `0.3.0` «Memoria»
 
 | Id | Tarea | Estado |
 |---|---|---|
-| BR-10 | Sacar pedidos, decisiones, ideas y preferencias, con su origen (I-3, I-4, I-10) | pendiente |
+| BR-10 | Sacar pedidos, decisiones, ideas y preferencias, con su origen (I-3, I-4, I-10, I-12) | pendiente |
 | BR-11 | `gvbr search` y el examen de 30 a 50 preguntas | pendiente |
 | BR-12 | Skill `gvbr-idea`: guardar una idea con las palabras de la persona | pendiente |
 
