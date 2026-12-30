@@ -9,9 +9,9 @@
 | Campo | Valor |
 |---|---|
 | **Rama** | `claude/0.2.0-registro` (sale de `v/0.2.0`, que sale de `main`) |
-| **Fase / tarea** | BR-5: escrito, y arreglado lo grave y lo medio de su revisión: el registro (`8617cdd`) y el filtro, reescrito en `gvbr/redact.py`. Falta revisar esos arreglos y abrir el PR. Los leves y las fugas conocidas del filtro, en pendientes. Presupuesto de compactaciones: 1 |
+| **Fase / tarea** | BR-5: escrito. Los arreglos de la primera revisión están subidos (`8617cdd`, `44bdab2`, CI en verde). La segunda da el registro por bueno y encuentra 4 graves y 7 medios en el filtro: [`docs/records/br-5-review-2.md`](records/br-5-review-2.md). Ninguno arreglado aún. Presupuesto de compactaciones: 1 |
 | **Último punto estable** | `ebffc49`: PR #6 (`v/0.1.0`) fusionado en `main`, con el CI en verde y la etiqueta `v0.1.0` |
-| **Siguiente paso** | Revisar solo el diff desde `6963ca5` (subagente `gw-reviewer`), arreglar lo que salga grave o medio, y PR a `v/0.2.0` con el CI en verde. Después, BR-6 |
+| **Siguiente paso** | Arreglar en `gvbr/redact.py` los graves y medios de ese archivo (subagente `gw-worker`, `opus`; primero los tests, y quitar excepciones antes que añadir), con `Findings: 11`. Revisar solo ese diff y abrir el PR a `v/0.2.0`. Después, BR-6 |
 | **Check** | `bash .claude/gw/scripts/check.sh`: verde |
 
 ## Para la próxima publicación
