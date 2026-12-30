@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "galivelop-brain"
+description = "The brain of the Galivelop workshop: listens to every repo, remembers, checks and proposes."
+requires-python = ">=3.11"
+dynamic = ["version"]
+
+[project.scripts]
+gvbr = "gvbr.cli:main"
+
+[tool.setuptools]
+packages = ["gvbr"]
+
+[tool.setuptools.dynamic]
+version = { attr = "gvbr.__version__" }

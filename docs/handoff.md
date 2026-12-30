@@ -8,15 +8,15 @@
 
 | Campo | Valor |
 |---|---|
-| **Rama** | `claude/0.1.0-cierre` (sale de `v/0.1.0`) |
-| **Fase / tarea** | Tareas de `0.1.0` cerradas; D-3 cambiada (todo se lee; lo de clientes, solo en local). BR-3 y BR-4: repo privado de datos creado y alta en `gvsd` como `brain`, suscrito a `gw` y `shared-dealer` |
-| **Último punto estable** | `f2a5a2a`: PR #4 (cambio de D-3) fusionado en `v/0.1.0`, con el CI en verde |
-| **Siguiente paso** | Retro decidida y aplicada (Q-14 a Q-17: sí a todo, también a `main` con etiqueta). `reviewed.sh`, PR de esta rama a `v/0.1.0`, PR de `v/0.1.0` a `main` con el CI en verde y etiqueta `v0.1.0`. Luego, BR-5 en `v/0.2.0` |
+| **Rama** | `claude/0.2.0-registro` (sale de `v/0.2.0`, que sale de `main`) |
+| **Fase / tarea** | BR-5: hecho y revisado (cuatro rondas; la última, acotada por Q-18). El filtro tapa todo lo que tapaba antes de los arreglos, salvo la lista de `test_all_that_may_be_read_now_and_was_hidden_before`; las fugas conocidas que quedan, en `pending.md`. PR a `v/0.2.0` abierto. Presupuesto de compactaciones: 1 |
+| **Último punto estable** | `ebffc49`: PR #6 (`v/0.1.0`) fusionado en `main`, con el CI en verde y la etiqueta `v0.1.0` |
+| **Siguiente paso** | Con el CI en verde, fusionar el PR de BR-5 en `v/0.2.0` (no se pregunta). Después, BR-6 en una rama nueva, `claude/0.2.0-escucha`, que sale de `v/0.2.0` |
 | **Check** | `bash .claude/gw/scripts/check.sh`: verde |
 
 ## Para la próxima publicación
 
-`v/0.1.0`: tareas cerradas y código revisado; la persona confirma ir a `main` (2026-12-30, Q-17).
+`v/0.2.0`: BR-5 hecho; BR-6 a BR-9, pendientes (`docs/roadmap.md`).
 
 ## Hecho (5 últimas)
 
@@ -25,6 +25,9 @@
 2. 2026-12-30 — BR-2: DDD aprobado, con nueve decisiones; términos en el glosario y versiones hasta `1.0.0` en el roadmap.
 3. 2026-12-30 — BR-3 y BR-4: repo privado de datos y alta en `gvsd`. La persona decide que fusionar en la rama de versión no se
    pregunta si el CI está en verde; ir a `main`, sí.
+4. 2026-12-30 — `0.1.0` en `main`, con la retro aprobada y aplicada entera (`docs/records/retro-2026-12-30-0.1.0.md`).
+5. 2026-12-30 — BR-5: registro de solo añadir, filtro de secretos y `gvbr forget`. La persona decide cerrar el filtro con una
+   última ronda acotada: ante la duda, tapar, y lo demás a pendientes (Q-18).
 
 ## Pendiente
 

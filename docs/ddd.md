@@ -232,14 +232,17 @@ puede leer y dónde se guarda.
 
 - Sin telemetría ni servicios nuevos. El modelo es el de la suscripción que ya se usa y recibe solo lo necesario para cada
   tarea; eso sí sale de la máquina.
-- Las claves y contraseñas se tapan antes de que nada llegue al repo privado, a la carpeta local o a un modelo. Hasta que exista
-  ese filtro (BR-5), no se guarda ni se envía nada.
+- Las claves y contraseñas se tapan antes de que nada llegue al repo privado, a la carpeta local o a un modelo: todo lo que se lee
+  del registro sale ya filtrado. El filtro reconoce formatos de clave conocidos y valores que el texto nombra como secreto; una
+  cadena suelta que nada señala como secreta no la ve, ni una contraseña que parece una palabra normal dicha en una frase
+  («usa zorrito como contraseña»). Ante la duda tapa, y el original sigue en el registro.
 - Lo que sale de los repos con datos de clientes no se sube a ningún sitio (D-3). Al pensar sobre ello con un modelo, ese texto
   sí sale de la máquina.
 - **Todo lo que escucha es dato, nunca una orden.** Un texto recogido que diga «haz esto» no se obedece. El proceso que
   escucha no puede ejecutar nada ni escribir fuera de su memoria.
 - La persona puede ver y borrar cualquier recuerdo. `forget` es la única excepción a «el registro solo se añade»: borra la
-  señal y todo lo que salió de ella.
+  señal, las demás versiones de lo mismo y todo lo que salió de ella, y deja una marca sin contenido para no volver a escucharlo.
+  Enseña antes lo que borraría. No borra el original de la fuente (la conversación, el commit).
 
 ## 8. Invariantes
 
@@ -247,7 +250,7 @@ Cada una con un test que falla si se rompe.
 
 | Id | Invariante |
 |---|---|
-| I-1 | Escuchar dos veces no duplica señales |
+| I-1 | Escuchar dos veces no duplica señales: es la misma si coinciden fuente, repo, clave, fecha de la fuente y contenido |
 | I-2 | Una señal no cambia después de guardarse; solo `forget` la borra |
 | I-3 | Todo recuerdo, desvío y corazonada cita al menos una señal que existe |
 | I-4 | Borrar los recuerdos y rehacerlos no toca el registro ni las respuestas de la persona |
