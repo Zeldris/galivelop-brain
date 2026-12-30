@@ -113,7 +113,9 @@ file (format: header of scripts/questions.py). Answer by number: `questions.py a
 
 ## Q-13
 - Refs: BR-3
-- Status: open
+- Status: answered
 - Asked: 2026-12-30
 - Question: ¿Es correcta la lista de repos con datos de clientes (gitAndTasksOnly, en el repo privado)?
 - Recommendation: Sí: tres repos, puestos por su nombre o descripción
+- Answer: la lista vale, pero se leen también sus conversaciones; lo que salga de ellos se guarda solo en una carpeta local
+- Answered: 2026-12-30

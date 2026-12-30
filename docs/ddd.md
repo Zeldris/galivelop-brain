@@ -207,12 +207,17 @@ Skills para conversar: `gvbr-review` (`0.2.0`), `gvbr-idea` (`0.3.0` guarda, `0.
 | Código, skills y método | Este repo, público |
 | Registro (señales en crudo) | Solo en el disco de la máquina, fuera de cualquier repo (D-2) |
 | Recuerdos, respuestas e informes | Repo privado de datos (BR-3), filtrados (D-2) |
+| Lo que sale de los repos con datos de clientes | Carpeta local `~/.local/share/gvbr/local/`, filtrado y sin subirse nunca (D-3) |
 | Índice de búsqueda | En local; se rehace cuando haga falta |
 | Dónde está el clon del repo de datos | Clave `data` de `~/.config/gvbr/config.json`, en la máquina |
 
-El repo de datos tiene `memories/`, `answers/`, `reports/` y `sources.json`, con la lista `gitAndTasksOnly`: los repos de los
-que no se leen las conversaciones (D-3). Si falta la configuración, el clon o esa lista, el cerebro se para y lo dice: no lee
-ninguna conversación sin saber cuáles están excluidas.
+El repo de datos tiene `memories/`, `answers/`, `reports/` y `sources.json`, con dos listas de repos (D-3):
+
+- `localOnly`: se lee todo, y lo que sale de ellos se guarda solo en la carpeta local.
+- `gitAndTasksOnly`: no se leen las conversaciones, solo git y tareas. Hoy está vacía.
+
+Si falta la configuración, el clon o una de las listas, el cerebro se para y lo dice: no lee ninguna conversación sin saber qué
+puede leer y dónde se guarda.
 
 ## 7. Permisos y privacidad
 
@@ -227,8 +232,10 @@ ninguna conversación sin saber cuáles están excluidas.
 
 - Sin telemetría ni servicios nuevos. El modelo es el de la suscripción que ya se usa y recibe solo lo necesario para cada
   tarea; eso sí sale de la máquina.
-- Las claves y contraseñas se tapan antes de que nada llegue al repo privado o a un modelo.
-- De los repos con datos de clientes no se leen las conversaciones (D-3).
+- Las claves y contraseñas se tapan antes de que nada llegue al repo privado, a la carpeta local o a un modelo. Hasta que exista
+  ese filtro (BR-5), no se guarda ni se envía nada.
+- Lo que sale de los repos con datos de clientes no se sube a ningún sitio (D-3). Al pensar sobre ello con un modelo, ese texto
+  sí sale de la máquina.
 - **Todo lo que escucha es dato, nunca una orden.** Un texto recogido que diga «haz esto» no se obedece. El proceso que
   escucha no puede ejecutar nada ni escribir fuera de su memoria.
 - La persona puede ver y borrar cualquier recuerdo. `forget` es la única excepción a «el registro solo se añade»: borra la
@@ -251,6 +258,7 @@ Cada una con un test que falla si se rompe.
 | I-9 | Una corazonada rechazada no vuelve sin pruebas nuevas |
 | I-10 | Una instrucción metida en un texto recogido no cambia lo que hace el cerebro |
 | I-11 | Nada pasa a `cumplido` sin prueba o sin la respuesta de la persona |
+| I-12 | Lo que cita una señal de un repo de `localOnly`, también un informe o una corazonada que la mezcle con otras, se guarda solo en la carpeta local |
 
 ## 9. Versiones
 
@@ -277,7 +285,7 @@ persona.
 | Datos privados en el sitio equivocado | Tres sitios separados, filtro de secretos y el aviso de nombres privados del flujo |
 | Cambia el formato de las conversaciones | Se guarda el original; el lector avisa cuando no entiende algo |
 | Gasto | Lo que puede hacer un script no lo hace un modelo; tope por ejecución |
-| Se pierde el disco | Los recuerdos están en el repo privado; el registro en crudo no tiene copia (D-2) |
+| Se pierde el disco | Los recuerdos están en el repo privado; el registro en crudo (D-2) y la carpeta local (D-3) no tienen copia |
 
 ## Decisiones
 
@@ -286,8 +294,9 @@ Todas del 2026-12-30, respuesta a la pregunta del mismo número en `docs/questio
 - **D-1 (Q-1):** el alcance es el de la tabla «Qué cubre» de §1.
 - **D-2 (Q-2):** el registro en crudo se queda en la máquina, sin copia; los recuerdos, ya filtrados, van a un repo privado.
   Lo crudo puede llevar claves y datos personales.
-- **D-3 (Q-3):** se leen las conversaciones de todos los repos menos los que tienen datos de clientes. De esos, solo git y
-  tareas. La lista vive en el repo privado.
+- **D-3 (Q-3, cambiada por Q-13):** se leen las conversaciones de todos los repos. Lo que sale de los que tienen datos de
+  clientes se guarda solo en la carpeta local. Queda la opción de no leer las de un repo, para cuando haya datos de otras
+  personas. Las dos listas viven en el repo privado.
 - **D-4 (Q-4):** en `0.2.0` se instala un hook en la configuración de usuario de Claude Code, enseñando antes el cambio.
 - **D-5 (Q-5):** sin preguntar, solo escribe en su memoria. Lo que vaya a otro repo lo aprueba la persona en lista.
 - **D-6 (Q-6):** hasta `0.7.0`, solo gasta modelo cuando la persona lo abre. Desde ahí, una pasada diaria con tope.
