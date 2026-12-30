@@ -8,6 +8,7 @@ import json
 import time
 import unittest
 
+import gvbr.redact
 from gvbr.redact import redact, redact_text
 
 BODY = "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6"  # 36 characters
@@ -855,6 +856,118 @@ class WrittenLineBreaks(Cases):
         )
 
 
+W = "zorroazul"
+
+
+class UserAndPassword(Cases):
+    def test_the_second_literal_is_the_password(self):
+        for value in (X, W):
+            pairs = (f'auth=("ana", "{value}")', f"HTTPBasicAuth('ana', '{value}')", f"auth=HTTPDigestAuth(user, '{value}')",
+                     f'auth=(\n    "ana",\n    "{value}",\n)', f'"auth": ["ana", "{value}"]', f'auth = ("ana", b"{value}")')  # fmt: skip
+            self.assertLoses([value], (*pairs, *(json.dumps({"t": pair}) for pair in pairs), {"auth": ["ana", value]}))
+        self.assertEqual(redact_text(f"auth=('ana', '{W}'), timeout=5"), "auth=('ana', '[redacted:auth]'), timeout=5")
+
+    def test_without_a_literal_it_stays(self):
+        self.assertKeeps(('auth=("ana", clave)', 'auth("ana")', "auth = Auth(app)", '"auth": ["basic", "digest", "oauth"]'))
+
+
+class Mentions(Cases):
+    def test_what_looks_like_a_key_is_hidden(self):
+        for name in ("secret_id", "secrets_prod", "password_env", "credentials_file"):
+            self.assertLoses(
+                ["unter2"],
+                ({name: X}, {name: [X]}, {name: {"a": {"b": X}}}, {name: f"es {X}"}, [name, X], {"name": name, "value": X},
+                 f"{name}: {X}", f'"{name}": {{"a": "{X}"}}'),
+            )  # fmt: skip
+        self.assertLoses([UUID], ({"secret_id": UUID}, f"secret_id: {UUID}", f'secret_id = "{UUID}"'))
+        self.assertLoses([W], ({"secrets_prod": {"db": W}}, {"secrets_prod": W}))
+
+    def test_the_rest_stays(self):
+        self.assertKeeps(
+            (
+                {"password_env": "DB_PASSWORD", "secret_id": "prod/db", "password_required": True, "password_length": 12},
+                {"passwordPolicy": {"min": 8, "text": "at least 8 characters"}, "credentials_id": UUID},
+                '"passwordPolicy": { "min": 8 }, "id": "casa"',
+            )
+        )
+
+
+class LettersOnly(Cases):
+    def test_between_quotes_in_a_configuration(self):
+        names = ("pass", "pwd", "psw", "psk", "DB_PASS", "password")
+        self.assertLoses(
+            [W],
+            [
+                *(f"{name}{sign}{quote}{W}{quote}" for name in names for sign in (": ", "=", " = ") for quote in "\"'"),
+                *(f'{{"{name}": "{W}", "n": 1}}' for name in names),
+                *({name: W} for name in names),
+                *(f'{before}WIFI_PASSWORD{gap}"{W}"' for before in ("#define ", "", "  ") for gap in (" ", "   ", "\t")),
+                f'#define WIFI_PASS "{W}" // casa\n',
+                json.dumps({"t": f'#define WIFI_PASSWORD "{W}"\n#define N 3'}),
+                f'resource {{\n  password "{W}"\n}}',
+                f"proxy_set_header Authorization 'Basic {W}';",
+                f"db: {{user: 'ana', pass: '{W}'}}",
+            ],
+        )
+        self.assertLoses(["zorro", "azul"], ("pass: 'zorro azul'", {"pass": "zorro azul"}, 'pwd = "zorro-azul"', {"psk": "zorro"}))
+        self.assertLoses(["zorro"], ({"pass": "zorro."}, {"pass": "\u00a1zorro!"}, {"pass": "zorro, azul"}))
+
+    def test_ordinary_words_stay(self):
+        self.assertKeeps(
+            ('auth: "basic"', "clave: 'timeout'", {"pass": "ok"}, 'click the password "field" now', "PWD='/tmp/work'",
+             {"pass": "it is not in the list"}, 'pass: "DB_PASSWORD"', "pass: null", "pass: 'true'")
+        )  # fmt: skip
+
+
+class Sentences(Cases):
+    def test_a_sentence_after_the_name_stays(self):
+        self.assertKeeps(
+            (
+                "**Contraseñas:** se guardan con bcrypt y nunca en claro",
+                "password: must be at least 8 characters long",
+                "- Password: it is not stored in the database",
+                "contraseña: no se guarda nunca en el registro",
+                "API_KEY: la lee config.py en el arranque",
+                "feat(password): add strength meter",
+                "fix(auth/password)!: handle empty input",
+                "BR-5 (docs)\nfix(contraseñas): cambia el texto",
+            )
+        )
+
+    def test_what_looks_like_a_key_in_it_does_not(self):
+        self.assertLoses(
+            ["unter2"],
+            (f"password: must be {X} at least for now", f"password: it is the same as in the box, {X}", f"feat(password): {X}",
+             f"feat(password): use {X} here", f"password: {X} is the one for the box", f"la contraseña: no es la de casa sino {X}",
+             "password: it is not stored in the database and it is never sent to the server, " * 2 + X),
+        )  # fmt: skip
+
+    def test_a_phrase_that_can_be_the_password_does_not(self):
+        self.assertLoses(["horse"], ("password: correct horse battery staple", "password: the horse of battery"))
+        self.assertLoses(["horse"], ("password: the horse, user: it is not", "password: a horse password: a cat password: the one"))
+        self.assertLoses(["zorro"], ("PASSWORD=it is not the zorro", "password = it is not the zorro"))
+        self.assertLoses(["zorro"], (f"password: {W} is the one for the box", f"Wifi (contraseña): {W}", f"API_KEY: {W} is the one of it"))
+
+
+class OrdinaryData(Cases):
+    def test_words_and_short_numbers_stay(self):
+        self.assertKeeps(
+            (
+                ["clave", "valor"], ["token", "type"], ["pass", "fail"], [["clave", "valor"], ["timeout", "5"]],
+                {"clave": "timeout"}, {"pass": 57, "fail": 0}, {"clave": "valor", "pin": "on"}, {"pass": 1204}, {"token": 3},
+                {"name": "clave", "value": "timeout"},
+                '["clave", "valor"]', '{"clave": "timeout"}', '{"pass": 57, "fail": 0}',
+            )
+        )  # fmt: skip
+
+    def test_keys_do_not(self):
+        names = ("password", "pass", "clave", "token", "pin", "psk", "secreto")
+        self.assertLoses(["unter2"], [case for n in names for case in ([n, X], {n: X}, {n: [X]}, {n: {"a": X}}, {"name": n, "value": X})])
+        self.assertLoses(["4821"], ("PIN: 4821", "clave: 4821", {"pin": 4821}, {"pin": "4821"}, ["pin", "4821"], {"clave": 4821}))
+        self.assertLoses(["4821"], ({"pwd": 4821}, {"password": 4821}, ["password", 4821], {"token": 482100}, ["--pin", "4821"]))
+        self.assertLoses([W], (["password", W], {"token": W}, {"token": {"access": W}}, ["--token", W], {"password": W}))
+
+
 class Behaviour(unittest.TestCase):
     def test_filtering_twice_changes_nothing(self):
         text = "\n".join([*known_formats().values(), "password: hunter2x", "la contraseña es hunter2x"])
@@ -891,6 +1004,24 @@ class Behaviour(unittest.TestCase):
                 start = time.process_time()
                 redact_text(text)
                 self.assertLess(time.process_time() - start, 2)
+
+    def test_no_rule_copies_the_rest_of_the_text_for_each_name(self):
+        class Counted(str):
+            copied = 0
+
+            def __getitem__(self, place):
+                piece = str.__getitem__(self, place)
+                Counted.copied += len(piece)
+                return piece
+
+        pieces = ("password='[redacted:password]'+", "password='x'+", "password='x' + y ")  # gw-allow-secret
+        pieces += ("token: a1 ", 'auth=("a", "b") ')
+        for piece in (*pieces, '"password_env": {"a": 1}, ', "API_KEY=a() ", "password: it is not a b "):
+            with self.subTest(piece):
+                text = piece * 4000
+                Counted.copied = 0
+                gvbr.redact._Finder(text, Counted(gvbr.redact._view(text)), gvbr.redact._Strings(text)).find()
+                self.assertLess(Counted.copied, 4000 * 3000)
 
 
 if __name__ == "__main__":

@@ -151,9 +151,16 @@ def _names_a_key(name: str) -> bool:
     """Whether 40 hexadecimals or a UUID with this name are a key, and not a commit or an identifier: `key` alone is not enough."""
     kind = _kind(name)
     if kind != "ordinary":
-        return kind != "mention"
+        return kind != "mention" or _name_words(name)[-2:] == ["secret", "id"]
     last = _name_words(name)[-1]
     return last in _ORDINARY - {"key"} or (last == "key" and name.isupper() and "_" in name)
+
+
+def _holds_secrets(name: str) -> bool:
+    """Whether all that is under a mention is secret: `secrets`, `credentials_prod`; not `password_policy`."""
+    words = _name_words(name)
+    sets = {"secrets", "credential", "credentials", "credencial", "credenciales"}
+    return words[-1] in sets or (words[-1] in _VERSION and words[-2] in sets)
 
 
 # --- Values ---
@@ -221,6 +228,10 @@ _ORDINARY_SHAPE = re.compile(
 _DIGEST = re.compile(r"(?i:[\da-f]{40}|[\da-f]{64}|[\da-f]{8}-[\da-f]{4}-[\da-f-]{20,})")
 _OF_A_DIGEST = re.compile(r"\b(?:commit|hash|digest|uuid|id|sha\d*)[ ]?(?:[:=]|" + r"(?:es|is))[\s\0]*\Z", re.IGNORECASE)
 _SYMBOL_INSIDE = re.compile(r"[^\W_][!#$%^&+][^\W_]")
+# From how many digits, or letters between quotes, the value of an ordinary word is a secret.
+_DIGITS = {"pin": 4, "clave": 4, "pwd": 4, "pw": 4, "psw": 4, "psk": 4, "pass": 6, "token": 6}
+_LETTERS = {"pass": 4, "pwd": 4, "pw": 4, "psw": 4, "psk": 4, "token": 8, "cookie": 8}
+_WORDS = re.compile(r"[^\W\d_]+(?:(?:[ _-]|[,;.!?] )[^\W\d_]+)*")
 _EXTENSION = re.compile(r"(?:\.[A-Za-z]{1,10}+(?::\d+)*+(?!\w))?")
 _LONG = 200  # enough of a word to judge it; it is then hidden whole
 _FIELD = re.compile(r"[\w.-]+=+(?=[^=])")
@@ -244,6 +255,17 @@ _PAIR = re.compile(
 )
 _TAG_BEFORE = re.compile(r"</?(?:[\w.-]{1,40}:)?\Z")
 _TAG_VALUE = re.compile(r"[^<>\n]{0,200}>(?:<!\[CDATA\[)?([^<>]{1,2000})(?:\]\]>)?</")
+# `#define DB_PASSWORD "x"`, `password "x"`: alone in its line, but for a word before, and for a comment.
+_LINE_BEGINS = re.compile(r"""(?:\A|["'`;{\0])[ \t\0]*(?:[#\w.-]+[ \t]+)?\Z""")
+_LITERAL_NEXT = re.compile(r"""[ \t]++(?=\0*["'])""")
+_LINE_ENDS = re.compile(r"""[ \t\0]*+(?:[;\n"'`}]|//|/\*|\#|\Z)""")
+# `auth=("user", "x")`, `HTTPBasicAuth(user, "x")`, `"auth": ["user", "x"]`
+_USER_FIRST = re.compile(
+    r"""["'\0]*+[ \t]*+[:=]?[ \t]*+(?P<opens>[(\[])[\s\0]*+(?:(["'])[^"'\n]{0,200}+["']|[\w.]{1,80}+)[\s\0]*+,[\s\0]*+[bBfFrRuU]{0,2}"""
+    r"""(?=\0*["'])"""
+)
+_PAIR_ENDS = re.compile(r"[\s\0]*+,?[\s\0]*+\]")
+_IN_BRACKETS = re.compile(r"\w\([\w/ ,-]*\Z")  # feat(password): a commit
 _SETS_BEFORE = re.compile(r"\b(?:setx|set(?: -\w+)?|ENV|env|configure set|config set) +\Z")
 _USER_AND = re.compile(r"\b(?:user|usuario|username|login) ?/ ?\Z", re.IGNORECASE)
 # "la contraseña del wifi es", "la clave del router:"
@@ -268,6 +290,13 @@ _SAID_OF_IT = re.compile(
     r"|empty|vac[ií]a|missing|sent|kept|privada|secreta?|private|p[uú]blica?|plain|safe|unsafe)[.,;:)!?]*",
     re.IGNORECASE,
 )
+# What joins the words of a sentence.
+_LINKS = re.compile(
+    r"(?:is|are|was|be|must|should|will|can|cannot|has|have|it|its|this|that|at|by|with|and|or|never|always|least|when|where"
+    r"|es|son|está|debe|hay|se|su|sus|con|sin|y|o|u|e|nunca|siempre|donde|cuando|sino|le|la|más|menos)[.,;:)!?]*",
+    re.IGNORECASE,
+)
+_COLON = re.compile(r":[\s\0*_]*\Z")
 _PHRASE = re.compile(r"[^\n.,;:\"'`\0\ue000]*")
 # What a line of JSON begins with, also quoted, in a diff or after the file and the line number of a search.
 _JSON_START = (
@@ -380,30 +409,42 @@ def _view(text: str, written: set[int] = frozenset()) -> str:
     return _DECORATION.sub(plain, text)
 
 
-def _looks_like_key(value: str, name: str | None = None) -> bool:
-    """Whether it looks like a key; with the name it is the value of, if it is joined to one."""
-    value = value.strip(_EDGES)
-    if len(value) < 4:
-        return False
-    if name and _DIGEST.fullmatch(value) and _names_a_key(name):
-        return True
-    mixed = re.search(r"\d", value) and re.search(r"[^\W\d_]", value)
-    return bool(mixed or _SYMBOL_INSIDE.search(value)) and not _ORDINARY_SHAPE.fullmatch(value[:1000])
+@lru_cache(maxsize=4096)
+def _joins(word: str) -> bool:
+    return bool(_SAID_OF_IT.fullmatch(word) or _LINKS.fullmatch(word))
 
 
-def _worth_hiding(name: str, value: str, quoted: bool = False) -> bool:
-    """Whether the value of an ordinary word is a secret."""
-    word = _name_words(name)[-1]
+def _is_sentence(text: str) -> bool:
+    """Whether what follows a name says something about it: "must be at least 8 characters long"."""
+    words = text.split(None, _MANY_WORDS)[:_MANY_WORDS]
+    return bool(words) and _joins(words[0]) and sum(map(_joins, words)) >= 3
+
+
+def _looks_like_key(value: str, name: str | None = None, signed: bool = False, quoted: bool = False) -> bool:
+    """Whether it looks like a key: the one test of every rule. The more that joins it to a name, the less it has to look so:
+    `name`, when it is next to one; `signed`, when a sign or a field makes it its value; `quoted`, when it is also a literal."""
+    word = _name_words(name)[-1] if signed else ""
     if value.isdigit():
-        return len(value) >= {"pin": 4, "clave": 4, "token": 6}.get(word, 100) and not _is_counted(name)
+        return len(value) >= _DIGITS.get(word, 100) and not _is_counted(name)
+    bare = value.strip(_EDGES)
+    if len(bare) >= 4:
+        if name and _DIGEST.fullmatch(bare) and _names_a_key(name):
+            return True
+        mixed = re.search(r"\d", bare) and re.search(r"[^\W\d_]", bare)
+        if (mixed or _SYMBOL_INSIDE.search(bare)) and not _ORDINARY_SHAPE.fullmatch(bare[:1000]):
+            return True
     # Base64 ends in "=" and can have "/" in it.
-    if _looks_like_key(value, name) or re.fullmatch(r"[\w+/-]{12,}={1,2}", value):
+    if signed and re.fullmatch(r"[\w+/-]{12,}={1,2}", value):
         return True
-    if _is_counted(name):
+    if not signed or _is_counted(name):
         return False
     if re.match(r"[A-Za-z_.]*\d[\w.]*[(\[]", value) and not _CALLEE.match(value):
         return True
-    return quoted and word in ("token", "cookie", "psk", "pwd", "pw") and re.fullmatch(r"[^\W\d_]{8,}", value) is not None
+    if not quoted or len(bare) < _LETTERS.get(word, len(bare) + 1):
+        return False
+    if word in ("token", "cookie"):
+        return bare.isalpha()
+    return _WORDS.fullmatch(bare) is not None and not (_VARIABLE.fullmatch(bare) and "_" in bare) and not _is_sentence(value)
 
 
 @lru_cache(maxsize=1024)
@@ -702,11 +743,17 @@ class _Finder:
                 return None
             if value.lower() in _EMPTY or value[0] == _HIDDEN or not re.search(r"\w", value):
                 return after
-            if kind == "ordinary" and not _worth_hiding(name, value, quoted=True):
+            if kind == "ordinary" and not _looks_like_key(value, name, signed=True, quoted=True):
                 return None
             self.hide(start, end, name)
             return after if kind == "ordinary" else self.other_literals(at, after, name)
         end_of_line = self.line_end(at)
+        # Only after a colon: `password=` and `--password` are not said of it.
+        if kind != "ordinary" and not one_word and _COLON.search(view[max(0, at - 9) : at]):
+            cut = _PASSWORD_END.search(view, at, min(end_of_line, at + _LONG))
+            if _is_sentence(view[at : cut.start() if cut else min(end_of_line, at + _LONG)]):
+                self.near(at, end_of_line, name)
+                return None
         piece = at  # the end of a call that is only the beginning of the value
         if kind != "ordinary":
             if view[at : at + 1] in ("[", "{", "("):
@@ -735,7 +782,7 @@ class _Finder:
             if re.match(r"[,;]?[ \t\0]", view[instead : instead + 2]):
                 return None
         if kind == "ordinary":
-            return self.hide_word(at, _WORD.match(view, at).end(), name) if _worth_hiding(name, plain) else None
+            return self.hide_word(at, _WORD.match(view, at).end(), name) if _looks_like_key(plain, name, signed=True) else None
         if not re.search(r"\w", plain):
             return None
         end_of_word = max(_WORD.match(view, at).end(), piece)
@@ -818,6 +865,8 @@ class _Finder:
         before = view[max(line_start, start - 60) : start]
         if _USER_AND.search(before):  # "usuario/clave: ana/x"
             kind = "password"
+        elif kind in ("password", "secret") and view.startswith(")", end) and _IN_BRACKETS.search(before):
+            kind = "mention"
         connected = _CONNECTS.search(before) if name.lower() != "key" else None
         if connected:  # "x es la contraseña"
             at = start - len(before) + connected.start()
@@ -873,6 +922,11 @@ class _Finder:
             if value and (kind in ("password", "secret") or _looks_like_key(value[1].strip(), name)):
                 return self.hide(*value.span(1), name)
         clear = kind in ("password", "secret")
+        user = _USER_FIRST.match(view, end) if kind == "ordinary" and _name_words(name)[-1] == "auth" else None
+        if user:
+            start, stop, after = self.quoted(user.end())
+            if (user["opens"] == "(" or _PAIR_ENDS.match(view, after)) and re.search(r"\w", view[start:stop]):
+                return self.hide(start, stop, name) and after
         pair = _PAIR.match(view, end)
         read = self.value(pair.end(), kind, name) if pair and (clear or kind == "ordinary") else None
         sign = _SEPARATOR.match(view, end) if read is None else None
@@ -888,10 +942,13 @@ class _Finder:
             last = view.startswith((")", "]") if kind == "header" else ")", after)
             if name.startswith("-") or (not _kind(value) and (last or _looks_like_key(value, name))):
                 return self.value(argument.end(), kind, name)
+        literal = _LITERAL_NEXT.match(view, end) if (clear or kind == "header") and _LINE_BEGINS.search(before) else None
+        if literal and _LINE_ENDS.match(view, self.quoted(literal.end())[2]):
+            return self.header(literal.end(), name, None) if kind == "header" else self.value(literal.end(), kind, name)
         if kind != "mention" and (name.startswith("-") or (clear and _SETS_BEFORE.search(before))):
             word = _WORD.match(view, end + 1) if view.startswith(" ", end) else None
             if word and word[0][0] != "-" and not (len(word[0]) < 4 and word[0].isalpha()):
-                if clear or _worth_hiding(name, word[0], quoted=True):
+                if clear or _looks_like_key(word[0], name, signed=True, quoted=True):
                     return self.value(end + 1, "secret", name)
             if not word and self.quoted(end + 1) and view.startswith(" ", end):
                 return self.value(end + 1, kind, name)
@@ -911,7 +968,7 @@ class _Finder:
             closes = _QUOTE.match(view, sign.end("sign") + (view.startswith(" ", sign.end("sign"))))
             opened = (self.opened(start) if quote is None else quote) if closes else None
             if opened is not None and closes[1] == view[opened] and self.slashes(closes.start(1)) == self.slashes(opened):
-                if opened == quote or re.match(r"[\s,;:)\]}.]|\Z", view[closes.end() :][:1]):
+                if opened == quote or re.match(r"[\s,;:)\]}.]|\Z", view[closes.end() : closes.end() + 1]):
                     return None
         if kind == "header":
             return self.header(at, name, quote)
@@ -922,7 +979,7 @@ class _Finder:
                 return self.value(at, kind, name, one_word=True)
             return None
         if kind == "mention" and not self.quoted(at) and view[at : at + 1] not in ("(", "["):
-            return self.value(at, kind, name, one_word=True) if word and _looks_like_key(word[0]) else None
+            return self.value(at, kind, name, one_word=True) if word and _looks_like_key(word[0], name) else None
         if name in ("TOKEN", "PASS") and sign[0] == "=":
             kind = "secret"
         return self.value(at, kind, name)
@@ -930,7 +987,7 @@ class _Finder:
     def group(self, at: int, quote: int, kind: str, name: str) -> int | None:
         """A JSON object or list under a field: whole if the name is a secret's; if not, what looks like a key in it."""
         view = self.view
-        if kind != "ordinary":
+        if kind != "ordinary" and (kind != "mention" or _holds_secrets(name)):
             end, closed = self.container(at, quote)
             if re.search(r"\w", view[at:end]):
                 return self.hide(at, end, name)
@@ -1057,28 +1114,50 @@ def redact_text(text: str, known: list[tuple[int, int, str]] = ()) -> str:
 # --- JSON values ---
 
 # Fields whose whole content is a secret although their name is an ordinary word.
-_FIELD_WORDS = {"token", "pin", "clave", "pass", "pwd", "psk", "cookie", "secrets", "credential", "credentials", "credenciales"}
+_FIELD_WORDS = {"token", "pin", "clave", "pass", "pwd", "psk", "cookie"}
+
+
+_MARK_OR_TOKEN = re.compile(_MARK.pattern + "|(?P<token>" + _TOKEN.pattern + ")")
 
 
 def _mark(name: str) -> str:
     return f"[redacted:{_label(name) if redact_text(name) == name else 'secret'}]"
 
 
-def _secret_field(name: str) -> bool:
+def _hides(name: str, content, quoted: bool) -> bool:
+    """Whether a field with this name hides its whole content."""
     kind = _kind(name)
-    if kind in ("password", "secret", "header"):
+    if kind in ("password", "secret", "header") or (kind == "mention" and _holds_secrets(name)):
         return True
-    words = _name_words(name)
-    return kind is not None and words[-1] in _FIELD_WORDS and not _is_counted(name) and words[-2:-1] != ["test"]
-
-
-def _hides(name: str, content) -> bool:
-    """Whether a field with this name hides its content."""
-    if _secret_field(name):
-        return True
-    if _kind(name) != "ordinary" or name.lower() == "key" or type(content) not in (str, int):
+    if kind != "ordinary":
         return False
-    return _worth_hiding(name, str(content), quoted=True)
+    words = _name_words(name)
+    if type(content) in (str, int, float) and not name.startswith("-"):
+        return name.lower() != "key" and _looks_like_key(str(content), name, signed=True, quoted=quoted)
+    return words[-1] in _FIELD_WORDS and not _is_counted(name) and words[-2:-1] != ["test"]
+
+
+def _field(name: str, content, clean, quoted: bool = True):
+    """What is left of the content of a field, which is `clean` of what it says by itself."""
+    if _hides(name, content, quoted):
+        return _hide_all(clean, _mark(name))
+    kind = _kind(name)
+    if kind == "ordinary" and _name_words(name)[-1] == "auth" and isinstance(content, list) and len(content) == 2:
+        if all(isinstance(v, str) for v in content):  # a user and its password
+            return [clean[0], _hide_all(clean[1], _mark(name))]
+    if kind == "mention" or (kind == "ordinary" and isinstance(content, (dict, list)) and name.lower() != "key"):
+        return _hide_keys(clean, name, _mark(name))
+    return clean
+
+
+def _hide_keys(value, name: str, mark: str):
+    if isinstance(value, dict):
+        return {k: _hide_keys(v, name, mark) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_hide_keys(v, name, mark) for v in value]
+    if not isinstance(value, str):
+        return value
+    return _MARK_OR_TOKEN.sub(lambda m: mark if m["token"] and _looks_like_key(m["token"], name) else m[0], value)
 
 
 def _hide_all(value, mark: str):
@@ -1118,8 +1197,9 @@ def _redact_list(values: list) -> list:
     for i, name in enumerate(texts[:-1]):
         # ["mysql", "--password", "x"], ["Authorization", "x"]
         paired = name.startswith("-") or (len(values) == 2 and not _kind(texts[1]))
-        if paired and _NAME.fullmatch(name) and _hides(name, values[i + 1]) and not texts[i + 1].startswith("-"):
-            clean[i + 1] = _hide_all(clean[i + 1], _mark(name))
+        if paired and _NAME.fullmatch(name) and not texts[i + 1].startswith("-"):
+            # Two words can be just a list: letters are not enough without an option.
+            clean[i + 1] = _field(name, values[i + 1], clean[i + 1], quoted=name.startswith("-"))
     return clean
 
 
@@ -1133,11 +1213,11 @@ def redact(value):
         return value
     clean = {}
     for name, content in value.items():
-        clean[redact_text(name)] = _hide_all(content, _mark(name)) if _hides(name, content) else redact(content)
+        clean[redact_text(name)] = _field(name, content, redact(content))
     # {"name": "API_KEY", "value": "…"}
     fields = {k.lower(): k for k in value}
     for field in ("name", "key", "variable", "id", "header"):
         name = value.get(fields.get(field))
-        if isinstance(name, str) and "value" in fields and _hides(name, value[fields["value"]]):
-            clean[fields["value"]] = _hide_all(value[fields["value"]], _mark(name))
+        if isinstance(name, str) and "value" in fields:
+            clean[fields["value"]] = _field(name, value[fields["value"]], clean[fields["value"]])
     return clean
