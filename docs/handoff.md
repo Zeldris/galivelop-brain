@@ -11,12 +11,12 @@
 | **Rama** | `claude/0.1.0-cierre` (sale de `v/0.1.0`) |
 | **Fase / tarea** | Tareas de `0.1.0` cerradas; D-3 cambiada (todo se lee; lo de clientes, solo en local). BR-3 y BR-4: repo privado de datos creado y alta en `gvsd` como `brain`, suscrito a `gw` y `shared-dealer` |
 | **Último punto estable** | `f2a5a2a`: PR #4 (cambio de D-3) fusionado en `v/0.1.0`, con el CI en verde |
-| **Siguiente paso** | El PR de `v/0.1.0` a `main`: fases 2 y 3 de `AGENTS.md`, con confirmación de la persona |
+| **Siguiente paso** | Fases 1 y 2 hechas. La persona decide la retro (`docs/records/retro-2026-12-30-0.1.0.md`) y si se va a `main`: Q-14 a Q-17. Después: aplicar lo aprobado, escribir el **Estado** de la retro, `reviewed.sh`, PR de esta rama a `v/0.1.0` y PR de `v/0.1.0` a `main` (descripción en `.git/pr-0.1.0.md`, solo local). Presupuesto de compactaciones: 0 |
 | **Check** | `python3 .claude/gw/scripts/config.py validate`, `python3 .claude/gw/scripts/md-links.py`, `python3 .claude/gw/scripts/agent-map.py`, `python3 .claude/gw/scripts/ci-local.py --validate`, `python3 .claude/gw/scripts/tests-after-main.py`, `python3 .claude/gw/scripts/handoff.py preflight`: verde |
 
 ## Para la próxima publicación
 
-`v/0.1.0`: tareas cerradas; falta el PR a `main` (retro presentada y marca de revisión).
+`v/0.1.0`: tareas cerradas y código revisado; faltan la decisión de la retro, la marca de revisión y el PR a `main`.
 
 ## Hecho (5 últimas)
 
