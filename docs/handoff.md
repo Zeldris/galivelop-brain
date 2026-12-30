@@ -8,15 +8,15 @@
 
 | Campo | Valor |
 |---|---|
-| **Rama** | `claude/0.1.0-local-only` (sale de `v/0.1.0`) |
+| **Rama** | `claude/0.1.0-cierre` (sale de `v/0.1.0`) |
 | **Fase / tarea** | Tareas de `0.1.0` cerradas; D-3 cambiada (todo se lee; lo de clientes, solo en local). BR-3 y BR-4: repo privado de datos creado y alta en `gvsd` como `brain`, suscrito a `gw` y `shared-dealer` |
-| **Último punto estable** | `f701eff`: PR #3 (BR-3 y BR-4) fusionado en `v/0.1.0`, con el CI en verde |
-| **Siguiente paso** | Fusionar en `v/0.1.0` el PR del cambio de D-3 con el CI en verde, sin preguntar; después, el PR de `v/0.1.0` a `main`: fases 2 y 3 de `AGENTS.md`, con confirmación de la persona |
-| **Check** | `python3 .claude/gw/scripts/config.py validate`, `python3 .claude/gw/scripts/md-links.py`, `python3 .claude/gw/scripts/agent-map.py`, `python3 .claude/gw/scripts/ci-local.py --validate`, `python3 .claude/gw/scripts/tests-after-main.py`, `python3 .claude/gw/scripts/handoff.py preflight`: verde |
+| **Último punto estable** | `f2a5a2a`: PR #4 (cambio de D-3) fusionado en `v/0.1.0`, con el CI en verde |
+| **Siguiente paso** | Retro decidida y aplicada (Q-14 a Q-17: sí a todo, también a `main` con etiqueta). `reviewed.sh`, PR de esta rama a `v/0.1.0`, PR de `v/0.1.0` a `main` con el CI en verde y etiqueta `v0.1.0`. Luego, BR-5 en `v/0.2.0` |
+| **Check** | `bash .claude/gw/scripts/check.sh`: verde |
 
 ## Para la próxima publicación
 
-`v/0.1.0`: tareas cerradas; falta el PR a `main` (retro presentada y marca de revisión).
+`v/0.1.0`: tareas cerradas y código revisado; la persona confirma ir a `main` (2026-12-30, Q-17).
 
 ## Hecho (5 últimas)
 
@@ -33,6 +33,6 @@ Lo pendiente está en el archivo de `pendingFile` (`.claude/gw.json`; por defect
 ## Comprobar el estado
 
 - Últimos commits: `git fetch origin <rama> && git log --oneline -5 origin/<rama>`.
-- El check: `python3 .claude/gw/scripts/config.py validate`, `python3 .claude/gw/scripts/md-links.py`, `python3 .claude/gw/scripts/agent-map.py`, `python3 .claude/gw/scripts/ci-local.py --validate`, `python3 .claude/gw/scripts/tests-after-main.py`, `python3 .claude/gw/scripts/handoff.py preflight`.
+- El check: `bash .claude/gw/scripts/check.sh`.
 - Flujo bien montado: `python3 .claude/gw/scripts/doctor.py`.
 - Estado de la bitácora tal como lo recibe una sesión nueva: `python3 .claude/gw/scripts/recover.py --state`.
