@@ -201,6 +201,7 @@ _OPENS_LIST = re.compile(r"""[\[({]{1,9}\0*["'`]""")
 _ADDED = re.compile(r"[ \t\0]*+(?:\+|\|\||\?\?|or\b)")
 _LITERAL = re.compile(r"""\0*(["'`])([^"'`\n\ue000]+)\1([\0 \t]*:)?""")
 _BRACKET = re.compile(r"""(["'`])[^"'`\n]*\1|[\[({]|[\])}]""")
+_CLOSING = re.compile(r"[\])}]")
 _JSON_SIGN = re.compile(r"""["'\[\]{}\n]""")
 _VARIABLE = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*|--?[\w-]+")
 
@@ -265,7 +266,9 @@ _USER_FIRST = re.compile(
     r"""(?=\0*["'])"""
 )
 _PAIR_ENDS = re.compile(r"[\s\0]*+,?[\s\0]*+\]")
-_IN_BRACKETS = re.compile(r"\w\([\w/ ,-]*\Z")  # feat(password): a commit
+# `feat(password): add a strength meter`, at the beginning of its line; not `Wifi(password): x`.
+_COMMIT = re.compile(r"(?:feat|fix|docs|refactor|test|chore|style|perf|ci|build|revert)\([\w/ ,-]*\Z")
+_COMMIT_ENDS = re.compile(r"[\w/ ,-]{0,60}\)!?:[ ]\S+[ ]\w")  # a word alone can be the value
 _SETS_BEFORE = re.compile(r"\b(?:setx|set(?: -\w+)?|ENV|env|configure set|config set) +\Z")
 _USER_AND = re.compile(r"\b(?:user|usuario|username|login) ?/ ?\Z", re.IGNORECASE)
 # "la contraseña del wifi es", "la clave del router:"
@@ -290,13 +293,6 @@ _SAID_OF_IT = re.compile(
     r"|empty|vac[ií]a|missing|sent|kept|privada|secreta?|private|p[uú]blica?|plain|safe|unsafe)[.,;:)!?]*",
     re.IGNORECASE,
 )
-# What joins the words of a sentence.
-_LINKS = re.compile(
-    r"(?:is|are|was|be|must|should|will|can|cannot|has|have|it|its|this|that|at|by|with|and|or|never|always|least|when|where"
-    r"|es|son|está|debe|hay|se|su|sus|con|sin|y|o|u|e|nunca|siempre|donde|cuando|sino|le|la|más|menos)[.,;:)!?]*",
-    re.IGNORECASE,
-)
-_COLON = re.compile(r":[\s\0*_]*\Z")
 _PHRASE = re.compile(r"[^\n.,;:\"'`\0\ue000]*")
 # What a line of JSON begins with, also quoted, in a diff or after the file and the line number of a search.
 _JSON_START = (
@@ -304,12 +300,14 @@ _JSON_START = (
     r"""|(?:true|false|null|None|True|False)[ \t\0]*+(?:[,\]}]|(?=\n|\Z)))"""
 )
 _JSON_NUMBER = r"-?\d[\d.eE+-]*+[ \t\0]*+(?:[,\]}]|(?=\n|\Z))"
-_JSON_REST = re.compile(r"[ \t\0]*+(?:(?=\n|\Z)|" + _JSON_START + "|" + _JSON_NUMBER + r"|[\w$]+[ ]?[:=])")
 _JSON_LINE = re.compile(
     r"(?:[\w./-]{1,200}?[:-](?=\d))?(?:[ \t\0>|+:\d-]*+" + _JSON_START + r"|[ \t\0>|+:-]*+" + _JSON_NUMBER
-    # `a: x` or `x,` without quotes, if something before sets it apart from a text.
-    + r"|[ \t\0>|+:\d-]*[ \t\0](?:[\w$]+[ ]?[:=]|[^\s,]+,?[ \t\0]*+(?=\n|\Z)))"
+    # `a: x` or `x,` without quotes.
+    + r"|[ \t\0>|+:\d-]*+(?:(?<=\d)=|[\w$]+[ ]?[:=]|[^\s,]+,?[ \t\0]*+(?=\n|\Z)))"
 )
+# Before the quote that opens a string, and not an apostrophe or the sign of an inch.
+_VALUE_BEFORE = re.compile(r"(?:[:,=\[{(]|\n[>|+:\d-]{0,9})[ \t\0]{0,20}(?:[\"']\0{0,3}[\"']\0{0,3})?\Z")
+_ANY_QUOTE = re.compile(r"""\"\"\"|\'\'\'|["']""")
 _JSON_TAIL = re.compile(r"""["'][ \t\0]*+[,\]}]++[ \t\0]*\Z""")  # the last line of a string that has several
 _STRING_TAIL = re.compile(r"""["'\0]{1,6}[ \t\0]*+(?:[,:\]}\n]|\Z)""")
 _EMPTY_LINE = re.compile(r"[ \t\0>|+:\d-]*+(?=\n)")
@@ -342,6 +340,7 @@ _USER = re.compile(r"""(?<![\w-])(?:-u|--user)[ =\0"',]{1,8}+(?!\d+:\d+\b)[^\s:"
 _TO_ARGUMENT = re.compile(r"""(?:[ =\0]|["'][ ]?,)*+""")
 _OPENED = re.compile(r"""["'][^\s"']{0,100}\Z""")
 _UNQUOTED = re.compile(r"""[^\s"']*""")
+_ARGUMENT_ENDS = re.compile(r"""["']?(?:[\s;&|)]|\Z)""")
 _HEADER_END = re.compile(r"""["'][ ]?(?:[,}\]][\0 ]*(?:["'{}\]]|\Z)|(?=[ ](?:https?:|--?\w)))""")
 
 
@@ -409,23 +408,12 @@ def _view(text: str, written: set[int] = frozenset()) -> str:
     return _DECORATION.sub(plain, text)
 
 
-@lru_cache(maxsize=4096)
-def _joins(word: str) -> bool:
-    return bool(_SAID_OF_IT.fullmatch(word) or _LINKS.fullmatch(word))
-
-
-def _is_sentence(text: str) -> bool:
-    """Whether what follows a name says something about it: "must be at least 8 characters long"."""
-    words = text.split(None, _MANY_WORDS)[:_MANY_WORDS]
-    return bool(words) and _joins(words[0]) and sum(map(_joins, words)) >= 3
-
-
 def _looks_like_key(value: str, name: str | None = None, signed: bool = False, quoted: bool = False) -> bool:
     """Whether it looks like a key: the one test of every rule. The more that joins it to a name, the less it has to look so:
     `name`, when it is next to one; `signed`, when a sign or a field makes it its value; `quoted`, when it is also a literal."""
     word = _name_words(name)[-1] if signed else ""
     if value.isdigit():
-        return len(value) >= _DIGITS.get(word, 100) and not _is_counted(name)
+        return name is not None and len(value) >= _DIGITS.get(word, 100) and not _is_counted(name)
     bare = value.strip(_EDGES)
     if len(bare) >= 4:
         if name and _DIGEST.fullmatch(bare) and _names_a_key(name):
@@ -444,7 +432,7 @@ def _looks_like_key(value: str, name: str | None = None, signed: bool = False, q
         return False
     if word in ("token", "cookie"):
         return bare.isalpha()
-    return _WORDS.fullmatch(bare) is not None and not (_VARIABLE.fullmatch(bare) and "_" in bare) and not _is_sentence(value)
+    return _WORDS.fullmatch(bare) is not None and not (_VARIABLE.fullmatch(bare) and "_" in bare)
 
 
 @lru_cache(maxsize=1024)
@@ -459,13 +447,16 @@ def _label(name: str) -> str:
 class _Finder:
     """The spans (start, end, label) of the secrets in one text."""
 
-    def __init__(self, text: str, view: str, strings: _Strings):
+    def __init__(self, text: str, view: str, strings: _Strings, written: bool = False):
+        # `written`: in this view, a `\\n` outside an escaped string is part of the value.
+        self.written = written
         self.text, self.view, self.strings = text, view, strings
         self.spans: list[tuple[int, int, str]] = []
         self.line = (0, -1)
         self.string_ends: dict[int, tuple[int, int]] = {}
         self.groups: dict[tuple, dict[int, tuple[int, bool]]] = {}
-        self.table_end = self.group_end = self.seen = 0
+        self.no_literal = (0, -1)
+        self.table_end = self.group_end = self.rest_end = self.seen = 0
 
     def find(self) -> list[tuple[int, int, str]]:
         view = self.view
@@ -536,10 +527,10 @@ class _Finder:
             at = self.view.find(sign, at + 1, limit)
         return None
 
-    def opened(self, at: int) -> int | None:
+    def opened(self, at: int, signs: str = "\"'`") -> int | None:
         """The last quote still open just before `at`, in what is near of its line."""
         begin = max(self.line[0], at - 200)
-        for sign in "\"'`":
+        for sign in signs:
             places = [m.start() for m in re.finditer(sign, self.view[begin:at])]
             if places:
                 slashes = self.slashes(begin + places[-1])
@@ -570,6 +561,8 @@ class _Finder:
 
     def bracket(self, at: int, near: int = 2000) -> int | None:
         """The end of the group that opens at `at`, if something near, and in the same string, closes it."""
+        if not _CLOSING.search(self.view, at, at + near):
+            return None
         closes, outer = [], self.strings.before(at)[1]
         for part in _BRACKET.finditer(self.view, at, at + near):
             if part[0] in ("[", "(", "{"):
@@ -586,6 +579,19 @@ class _Finder:
                     return part.end()
         return None
 
+    def first_closer(self, at: int) -> int:
+        """Where a group that nothing closes well may end: with as many closing signs as opening ones, whichever they are; if
+        not, with its line."""
+        depth = 0
+        for part in _BRACKET.finditer(self.view, at, at + 2000) if _CLOSING.search(self.view, at, at + 2000) else ():
+            if part[0] in ("[", "(", "{"):
+                depth += 1
+            elif part[0] in ("]", ")", "}"):
+                depth -= 1
+                if not depth:
+                    return part.end()
+        return self.line_end(at)
+
     def call(self, at: int) -> tuple[int, bool]:
         """The end of the call that begins at `at` (`getenv("X").strip()`), and whether it is the whole value."""
         view, end, whole, numbers = self.view, at, True, False
@@ -594,7 +600,7 @@ class _Finder:
                 opens = callee.end()
                 closes = self.bracket(opens, 1000)
                 if closes is None:
-                    return end, False
+                    return opens, False
                 inside = view[opens + 1 : closes - 1]
                 end = closes
                 rest = _ARGUMENTS_TEXT.sub("", inside)
@@ -617,7 +623,7 @@ class _Finder:
         if at not in known:
             self.match_groups(at, key, known)
         end, closed = known[at]
-        return (end if closed else min(end, self.json_lines(at + 1, key[1]))), closed
+        return (end if closed else self.json_lines(at + 1, end, key[1])), closed
 
     def match_groups(self, at: int, key: tuple, known: dict[int, tuple[int, bool]]) -> None:
         """Notes where each object or list from `at` ends, and whether something closes it or the text or the string that has
@@ -625,11 +631,12 @@ class _Finder:
         view, (slashes, depth, own, outer) = self.view, key
         signs = '"' if own == '"' else "\"'"
         opened, inside, end = [], "", len(view)
+        string = False  # whether the open quote is where a value begins
         closes = (-1, False)  # the quote that comes next, and whether it closes a string of several lines
         for part in _JSON_SIGN.finditer(view, at):
             sign = part[0]
             if sign == "\n":
-                if inside and self.break_slashes(part.start()) <= depth:
+                if inside and not string and self.break_slashes(part.start()) <= depth:
                     if closes[0] < part.start():
                         place = view.find(inside, part.start(), part.start() + 1000)
                         closes = (place, place >= 0 and bool(_STRING_TAIL.match(view, place)))
@@ -647,6 +654,7 @@ class _Finder:
                     break
                 if count == slashes or (inside and count % 2 == 0 and not slashes):
                     inside = "" if inside else sign
+                    string = self.begins_value(part.start())
             elif inside:
                 continue
             elif sign in "[{":
@@ -657,16 +665,40 @@ class _Finder:
                     return
         known.update(dict.fromkeys(opened, (end, False)))
 
-    def json_lines(self, at: int, depth: int) -> int:
-        """Where the lines from `at` stop looking like JSON."""
+    def begins_value(self, quote: int) -> bool:
+        """Whether the quote at this place is where a value begins."""
+        return _VALUE_BEFORE.search(self.view[max(0, quote - 60) : quote]) is not None
+
+    def left_open(self, start: int, end: int) -> tuple[str, int] | None:
+        """The quote, and its backslashes, of the string that is open where this stretch ends."""
+        opened = None
+        for quote in _ANY_QUOTE.finditer(self.view, start, end):
+            count = self.slashes(quote.start())
+            if opened:
+                opened = None if opened[0] == quote[0] and count <= opened[1] else opened
+            elif self.begins_value(quote.start()):
+                opened = quote[0], count
+        return opened
+
+    def whole_line(self, at: int, limit: int, depth: int) -> int:
+        """The end of the line of this place; if a string is open there, of the line that closes it, or `limit`."""
+        end = min(self.string_end(at, depth), limit)
+        while opened := self.left_open(at, end):
+            closes = self.closing(*opened, end, limit)
+            if closes is None:
+                return limit
+            at = self.view.index(opened[0], closes) + len(opened[0])
+            end = min(self.string_end(at, depth), limit)
+        return end
+
+    def json_lines(self, at: int, limit: int, depth: int) -> int:
+        """Where the lines from `at` stop looking like JSON, up to `limit`."""
         view = self.view
-        if not _JSON_REST.match(view, at):
-            return at
-        end = place = self.string_end(at, depth)
-        while place < len(view):
-            next_end = self.string_end(place + 1, depth)
+        end = place = self.whole_line(at, limit, depth)
+        while place < limit:
+            next_end = min(self.string_end(place + 1, depth), limit)
             if _JSON_LINE.match(view, place + 1) or _JSON_TAIL.search(view, max(place + 1, next_end - 30), next_end):
-                end = next_end
+                end = next_end = self.whole_line(place + 1, limit, depth)
             elif not _EMPTY_LINE.match(view, place + 1):
                 break
             place = next_end
@@ -694,6 +726,14 @@ class _Finder:
                 self.hide(*literal.span(2), name)
         self.near(start, end, name)
         return end
+
+    def has_literal(self, start: int, end: int) -> bool:
+        """Whether there is a literal in a stretch; one that has none is searched once, also for the names inside it."""
+        if self.no_literal[0] <= start and end <= self.no_literal[1]:
+            return False
+        found = _LITERAL.search(self.view, start, end) is not None
+        self.no_literal = self.no_literal if found else (start, end)
+        return found
 
     def other_literals(self, at: int, after: int, name: str) -> int:
         """Hides the literals that go on with the one that begins at `at`: `foo("x", "y")`, `"x" + "y"`."""
@@ -748,24 +788,24 @@ class _Finder:
             self.hide(start, end, name)
             return after if kind == "ordinary" else self.other_literals(at, after, name)
         end_of_line = self.line_end(at)
-        # Only after a colon: `password=` and `--password` are not said of it.
-        if kind != "ordinary" and not one_word and _COLON.search(view[max(0, at - 9) : at]):
-            cut = _PASSWORD_END.search(view, at, min(end_of_line, at + _LONG))
-            if _is_sentence(view[at : cut.start() if cut else min(end_of_line, at + _LONG)]):
-                self.near(at, end_of_line, name)
-                return None
         piece = at  # the end of a call that is only the beginning of the value
         if kind != "ordinary":
             if view[at : at + 1] in ("[", "{", "("):
                 end = self.bracket(at)
+                within = end or self.first_closer(at)
                 fields = re.match(r".\s*\w+\??:" + ("" if end else r"[ ]"), view[at : at + 60])
-                if fields or _LITERAL.search(view, at, end or end_of_line):
+                if fields or self.has_literal(at, within):
                     if not end or _ALONE_CALL.match(view, end) or _OTHERWISE.match(view, end):
-                        return self.literals(at, end or end_of_line, name)
-            piece, whole = self.call(at) if view[at : at + 1] not in ("[", "{", "(") else (self.bracket(at) or at, False)
+                        self.literals(at, within, name)
+                        return end or end_of_line
+            piece, whole = self.call(at) if view[at : at + 1] not in ("[", "{", "(") else (end or at, False)
             if whole:
                 return self.literals(at, max(piece, end_of_line), name)
             piece = min(piece, end_of_line)
+            if piece > at and self.rest_end < end_of_line:  # what goes on after the call, once in each line
+                self.seen = min(self.seen, piece)
+                self.near(piece, end_of_line, name, joined=True)
+                self.rest_end = self.literals(piece, end_of_line, name)
         opens = _OPENS_LIST.match(view, at) if kind == "ordinary" else None
         if opens:  # `token = ["x"]`: the bracket and the quote stay
             at = opens.end()
@@ -791,7 +831,13 @@ class _Finder:
         if one_word:
             return self.hide_word(at, end_of_word, name)
         if kind != "password":
-            return self.hide(at, end_of_word, name)
+            # In YAML the value goes after a tag: `API_KEY: !secret x`.
+            return self.hide(at, end_of_line if view[at] == "!" else end_of_word, name)
+        # `printf "password=%s\\n" "$x"; make`: what is after the string is not of the value.
+        for quote in (self.opened(at, sign) for sign in "\"'") if self.written else ():
+            if quote is not None and not view[quote - 1 : quote].isalnum():  # not an apostrophe
+                closes = self.closing(view[quote], self.slashes(quote), at, end_of_line)
+                end_of_line = end_of_line if closes is None else closes
         cut = _PASSWORD_END.search(view, max(at + 1, piece), end_of_line)
         end = cut.start() if cut else end_of_line
         if len(view[at:end].split(None, _MANY_WORDS)) > _MANY_WORDS:
@@ -865,8 +911,8 @@ class _Finder:
         before = view[max(line_start, start - 60) : start]
         if _USER_AND.search(before):  # "usuario/clave: ana/x"
             kind = "password"
-        elif kind in ("password", "secret") and view.startswith(")", end) and _IN_BRACKETS.search(before):
-            kind = "mention"
+        elif kind in ("password", "secret") and start - len(before) == line_start and _COMMIT.match(before):
+            kind = "mention" if _COMMIT_ENDS.match(view, end) else kind
         connected = _CONNECTS.search(before) if name.lower() != "key" else None
         if connected:  # "x es la contraseña"
             at = start - len(before) + connected.start()
@@ -987,7 +1033,7 @@ class _Finder:
     def group(self, at: int, quote: int, kind: str, name: str) -> int | None:
         """A JSON object or list under a field: whole if the name is a secret's; if not, what looks like a key in it."""
         view = self.view
-        if kind != "ordinary" and (kind != "mention" or _holds_secrets(name)):
+        if kind != "ordinary":
             end, closed = self.container(at, quote)
             if re.search(r"\w", view[at:end]):
                 return self.hide(at, end, name)
@@ -1080,8 +1126,8 @@ class _Finder:
 def _finders(text: str) -> list[_Finder]:
     """One for each way to read the text."""
     strings = _Strings(text)
-    views = [_view(text)] + ([_view(text, strings.written)] if strings.written else [])
-    return [_Finder(text, view, strings) for view in views]
+    finders = [_Finder(text, _view(text), strings)]
+    return finders + ([_Finder(text, _view(text, strings.written), strings, written=True)] if strings.written else [])
 
 
 def _redact_once(text: str, known: list[tuple[int, int, str]] = ()) -> str:
@@ -1132,9 +1178,12 @@ def _hides(name: str, content, quoted: bool) -> bool:
     if kind != "ordinary":
         return False
     words = _name_words(name)
+    holds = words[-1] in _FIELD_WORDS and not _is_counted(name) and words[-2:-1] != ["test"]
     if type(content) in (str, int, float) and not name.startswith("-"):
-        return name.lower() != "key" and _looks_like_key(str(content), name, signed=True, quoted=quoted)
-    return words[-1] in _FIELD_WORDS and not _is_counted(name) and words[-2:-1] != ["test"]
+        # Only a number or a word alone can be something else: {"pass": 57}, {"clave": "timeout"}.
+        if not holds or str(content).isdigit() or str(content).isalpha():
+            return name.lower() != "key" and _looks_like_key(str(content), name, signed=True, quoted=quoted)
+    return holds
 
 
 def _field(name: str, content, clean, quoted: bool = True):
@@ -1170,6 +1219,15 @@ def _hide_all(value, mark: str):
     return mark
 
 
+def _command_starts(text: str) -> set[int]:
+    """Where the secrets begin that the commands of a text show by themselves."""
+    finders = _finders(text)
+    for finder in finders:
+        finder.commands()
+    spans = [span for finder in finders for span in finder.spans]
+    return {start for start, end, _ in spans if _ARGUMENT_ENDS.match(text, end)}
+
+
 def _command_spans(texts: list[str]) -> list[list[tuple[int, int, str]]]:
     """The secrets of a command in pieces, in each piece."""
     # It is read as one line, with the spaces and quotes inside each piece blanked; a long piece is a text of its own.
@@ -1177,14 +1235,18 @@ def _command_spans(texts: list[str]) -> list[list[tuple[int, int, str]]]:
     places = [0]
     for text in texts:
         places.append(places[-1] + len(text) + 1)
-    found = [[] for _ in texts]
+    found, alone = [[] for _ in texts], {}
     for finder in _finders(line):
         finder.commands()
         for start, end, label in finder.spans:
             for i in range(bisect_right(places, start) - 1, bisect_left(places, end)):
                 first, last = max(start - places[i], 0), min(end - places[i], len(texts[i]))
-                # What follows an option of its own piece is a script, and is read as such.
-                if first < last and not re.search(r"\s-", texts[i][:first]):
+                if first >= last:
+                    continue
+                # A script is read as such, if that also finds the secret, and whole: there its spaces separate.
+                if i not in alone and not texts[i].startswith("-"):
+                    alone[i] = _command_starts(texts[i])
+                if first not in alone.get(i, ()):
                     found[i].append((first, last, label))
     return found
 

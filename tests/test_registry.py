@@ -347,6 +347,16 @@ class Filtered(RegistryCase):
         self.assertNotIn("hunter2x", repr(read))
         self.assertIn("usa [redacted:", read.body["text"])
 
+    def test_a_long_number_next_to_a_name_does_not_break_reading(self):
+        body = "password reset " + "1" * 128
+        self.registry.add([signal(), signal(key="m2", body=body)])
+        last = list(self.registry.signals())[-1]
+        self.assertTrue(last.body.startswith("password reset"))
+        self.assertEqual([s.key for s in self.registry.matching("reset")], ["m2"])
+        self.assertIsNotNone(self.registry.get(last.id))
+        self.assertEqual(len(list(self.registry.versions([last.id]))), 1)
+        self.assertEqual(self.registry.forget([last.id]), 1)
+
     def test_every_field_is_filtered(self):
         for field in ("source", "repo", "key", "kind"):
             with self.subTest(field), Registry(self.path.with_name(f"{field}.db")) as registry:

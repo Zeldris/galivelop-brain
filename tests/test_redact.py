@@ -584,7 +584,7 @@ class ObjectsWithoutEnd(Cases):
         rest = "Fin de la salida.\nOtra línea normal"
         for text in (
             f'"password": {{\n  "a": "sindigitos",\n  "b": "{X}"\n{rest}',
-            f'"password": {{\n  "a": "sindigitos",\n\n  "b": ["{X}",\n   "zorro\n{rest}',
+            f'"password": {{\n  "a": "sindigitos",\n\n  "b": ["{X}",\n   "zorro",\n{rest}',
             f"'password': {{\n  'a': 'sindigitos',\n  'b': \"{X}\",\n{rest}",
             f'+  "password": {{\n+    "a": "sindigitos",\n-    "b": "{X}",\n{rest}',
             f'12:  "password": {{\n13:    "a": "sindigitos",\n14-    "b": "{X}",\n{rest}',
@@ -887,7 +887,6 @@ class Mentions(Cases):
             (
                 {"password_env": "DB_PASSWORD", "secret_id": "prod/db", "password_required": True, "password_length": 12},
                 {"passwordPolicy": {"min": 8, "text": "at least 8 characters"}, "credentials_id": UUID},
-                '"passwordPolicy": { "min": 8 }, "id": "casa"',
             )
         )
 
@@ -915,19 +914,14 @@ class LettersOnly(Cases):
     def test_ordinary_words_stay(self):
         self.assertKeeps(
             ('auth: "basic"', "clave: 'timeout'", {"pass": "ok"}, 'click the password "field" now', "PWD='/tmp/work'",
-             {"pass": "it is not in the list"}, 'pass: "DB_PASSWORD"', "pass: null", "pass: 'true'")
+             'pass: "DB_PASSWORD"', "pass: null", "pass: 'true'")
         )  # fmt: skip
 
 
 class Sentences(Cases):
-    def test_a_sentence_after_the_name_stays(self):
+    def test_the_subject_of_a_commit_stays(self):
         self.assertKeeps(
             (
-                "**Contraseñas:** se guardan con bcrypt y nunca en claro",
-                "password: must be at least 8 characters long",
-                "- Password: it is not stored in the database",
-                "contraseña: no se guarda nunca en el registro",
-                "API_KEY: la lee config.py en el arranque",
                 "feat(password): add strength meter",
                 "fix(auth/password)!: handle empty input",
                 "BR-5 (docs)\nfix(contraseñas): cambia el texto",
@@ -968,6 +962,88 @@ class OrdinaryData(Cases):
         self.assertLoses([W], (["password", W], {"token": W}, {"token": {"access": W}}, ["--token", W], {"password": W}))
 
 
+class WhatWasHiddenStaysHidden(Cases):
+    """What an exception for ordinary text let out, each with the shape that showed it."""
+
+    def test_a_hundred_digits_next_to_a_name(self):
+        for text in ("password reset " + "1" * 128, "API_KEY\n" + "7" * 130, f"token: a {'5' * 100} b", "1" * 200 + " es la clave"):
+            for value in (text, {"t": text}, json.dumps({"t": text}), ["-p", text]):
+                with self.subTest(value):
+                    self.assertIsNotNone(redact(value))
+
+    def test_a_decoded_field_hides_all_but_a_short_number_or_a_word(self):
+        for name in ("pass", "psk", "token", "clave", "pwd", "pin", "cookie"):
+            for value in ("lobo-2024", "lobo_2024", "lobo@casa", "cafe1234", HEX[:12], HEX[:7], "lobo.gris", "gris/lobo", "zorro mar", "1.5"):
+                self.assertLoses([value], ({name: value}, {"wifi": {name: value}}, {"name": name, "value": value}, [name, value]))
+
+    def test_the_options_of_a_command_in_one_piece(self):
+        for value in ("zorro", "zorro9", "zorro kpw"):
+            self.assertLoses(
+                ["zorro", "kpw"],
+                (["mysql", f"-u root -p{value}"], ["ssh", "h", "mysql", f"-u root -p{value}"], ["redis-cli", f"-h host -a {value}"],
+                 ["sshpass", f"-v -p {value} ssh"], ["curl", f"-s -u ana:{value}"]),
+            )  # fmt: skip
+        self.assertLoses(["zorro", "kpw"], (["mysql", "-v", "db \\\n -pzorro"], ["bash", "-lc", "mysql -u root -pzorro'kpw' db"]))
+
+    def test_a_sentence_can_have_the_password(self):
+        self.assertLoses(
+            [W],
+            (f"contraseña: es {W}, la de siempre", f"contraseña: la de casa es {W}", f"password: it is {W} for the box",
+             f"password: must be {W} at least", {"pass": f"la de casa es {W}"}, f"pass: 'la de casa es {W}'"),
+        )  # fmt: skip
+        self.assertLoses(["cat"], ("passphrase: the cat is on the mat",))
+
+    def test_a_name_in_brackets_that_is_not_a_commit(self):
+        self.assertLoses(
+            [W],
+            (f"Wifi(contraseña): {W}", f"login(user, password): {W}", f"f(password)={W}", f"feat(password)={W}", f"feat(password): {W}",
+             f"mira feat(password): {W}", f"def fix(password): {W}"),
+        )  # fmt: skip
+
+    def test_an_object_or_a_string_that_nothing_closes(self):
+        self.assertLoses(
+            [W],
+            (json.dumps({"t": f'password = [\n "{W}",\n "gris"', "id": "casa"}), json.dumps({"t": f'password: {{\n "a": "{W}"', "id": "casa"}),
+             f'"password": [{W}, gris', f'"password": {{ {W} gris', f'"password": [\n{W},\ngris', f'"secrets": [gris, {W}'),
+        )  # fmt: skip
+        string = (f'"private_key": {{\n "k": "tigre48lunes\n{W}\nmar {W} y gris', f'"password": {{"a": "gris }} mar\ny {W} azul',
+                  f'"password": {{"a": """gris\n}}\nmar {W} azul', f"'password': {{\n 'a': 'gris\ny {W} azul")  # fmt: skip
+        self.assertLoses([W], string)
+        self.assertLoses([W], [json.dumps({"t": text, "id": "casa"}) for text in string])
+        self.assertLoses([W], (f'"password_env": {{"a": "{W}"}}', f'"secret_id": ["{W}"]'))
+
+    def test_what_follows_a_string_with_a_written_line_break_stays(self):
+        for text, rest in (
+            ('printf "password=%s\\n" "$x"; git push origin main; echo listo', '" "$x"; git push origin main; echo listo'),
+            ("printf 'password=%s\\n' \"$x\"; git push", "' \"$x\"; git push"),
+            ('echo -e "DB_PASSWORD=x1y2z3\\nHOST=casa\\nPORT=80" > .env && make up', '" > .env && make up'),
+        ):
+            with self.subTest(text):
+                self.assertTrue(redact_text(text).endswith(rest), redact_text(text))
+                self.assertEqual(redact({"command": text})["command"], redact_text(text))
+                self.assertTrue(json.loads(redact_text(json.dumps({"command": text})))["command"].endswith(rest))
+
+    def test_what_goes_on_after_a_call(self):
+        self.assertLoses(["unter2"], (f"API_KEY=$(cat x) {X}", f"secret: foo(x) {X}", f"API_KEY = foo(bar, {X}", f"API_KEY: !secret {X}"))
+        self.assertLoses([W], (f'API_KEY=$(cat x) "{W}"', f"API_KEY=$(cat x) password={W}"))
+        self.assertLoses(["gris77"], ("API_KEY = os.getenv('X', 'lobo\"gris77')",))
+
+    def test_all_that_may_be_read_now_and_was_hidden_before(self):
+        """The whole list, one example of each kind, compared with the filter of 1fdc727: a kind that is not here is a leak."""
+        accepted = {
+            "the subject of a commit, of several words, at the beginning of its line": f"feat(password): usa {W} aquí",
+            "a field with an ordinary name and a number too short to be a key": {"pass": 57, "token": 48213, "clave": "482"},
+            "a field with an ordinary name and one word that is too short to be a key": {"pass": "ok", "token": "type"},  # gw-allow-secret
+            "a word alone, whatever its length, in a field that also means the key of a pair": {"clave": W, "pin": "on"},
+            "a list of two words, which can be just two words": ["token", W],
+        }
+        self.assertKeeps(accepted.values())
+        # What follows an object that nothing closes, when it does not look like JSON.
+        self.assertIn(f"Mira {W} aquí", redact_text(f'"password": {{\n  "a": "{X}",\nMira {W} aquí'))
+        # What a script says after a password, which ends in a space.
+        self.assertEqual(redact(["bash", "-lc", f"mysql -u root -p{X} {W}"])[2], f"mysql -u root -p[redacted:password] {W}")
+
+
 class Behaviour(unittest.TestCase):
     def test_filtering_twice_changes_nothing(self):
         text = "\n".join([*known_formats().values(), "password: hunter2x", "la contraseña es hunter2x"])
@@ -990,6 +1066,8 @@ class Behaviour(unittest.TestCase):
         pieces += ['{"password": ', '"password": {', '"token": {', '{"auth": [', '"password": {}', '{\\"password\\": ']
         pieces += ['"password": {\n', '"password": {\nx\n', '"token": {\nx\n', "'password': {'", "'password': {\"\n", "API_KEY=a( "]
         pieces += ["password=a(", "password=a(b).", "password=a.b", "password=any,", "API_KEY=x\\n", "\\\\n", "('", '(\\"', "password='\\n"]
+        pieces += ["API_KEY=$(a) ", "API_KEY=a(b) c'", "API_KEY=!a ", "password=[\n", "password=[ ", '"password": {"a": "\n', "'password': {" + "'" * 3]
+        pieces += ['"password": {"a": "x\n"', '"a\\npassword=b', "feat(password): ", '"password": [\n1', "password: it is a "]
         separators = (" ", "=", ": ", "|", '"', '="', ":[", "\n", " is ", " es ", '\\":\\"')
         pieces += [name + sep for name in ("password", "token", "API_KEY") for sep in separators]
         starts = ["", "password is", "password: |\n", "-u ", "token ", "clave: ", "<password ", "https://a:", "Cookie: "]
