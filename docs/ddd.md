@@ -234,7 +234,8 @@ puede leer y dónde se guarda.
   tarea; eso sí sale de la máquina.
 - Las claves y contraseñas se tapan antes de que nada llegue al repo privado, a la carpeta local o a un modelo: todo lo que se lee
   del registro sale ya filtrado. El filtro reconoce formatos de clave conocidos y valores que el texto nombra como secreto; una
-  cadena suelta que nada señala como secreta no la ve. Ante la duda tapa, y el original sigue en el registro.
+  cadena suelta que nada señala como secreta no la ve, ni una contraseña que parece una palabra normal dicha en una frase
+  («usa zorrito como contraseña»). Ante la duda tapa, y el original sigue en el registro.
 - Lo que sale de los repos con datos de clientes no se sube a ningún sitio (D-3). Al pensar sobre ello con un modelo, ese texto
   sí sale de la máquina.
 - **Todo lo que escucha es dato, nunca una orden.** Un texto recogido que diga «haz esto» no se obedece. El proceso que
