@@ -21,7 +21,7 @@ Las versiones siguientes salen de [ddd.md](ddd.md) §9, donde está cuándo se c
 
 | Id | Tarea | Estado |
 |---|---|---|
-| BR-5 | Registro de solo añadir, filtro de secretos y `gvbr forget` (I-1, I-2, I-6) | pendiente |
+| BR-5 | Registro de solo añadir, filtro de secretos y `gvbr forget` (I-1, I-2, I-6) | hecho (2026-12-30) |
 | BR-6 | `gvbr listen` y `gvbr coverage`: git, conversaciones, `gvsd`, documentos del flujo y GitHub (I-5, I-7, I-8) | pendiente |
 | BR-7 | Hook de usuario para las sesiones nuevas, enseñado antes a la persona (D-4) | pendiente |
 | BR-8 | `gvbr review`: comunicación, sincronía y cumplimiento con scripts; `gvbr answer` (I-12) | pendiente |
