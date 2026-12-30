@@ -191,6 +191,7 @@ _ALONE_CALL = re.compile(_ENDS + r"|[,;][ ])")
 # `x or "y"`: what comes after can be the value.
 _OTHERWISE = re.compile(r"""[ \t\0]*+(?:(?:\|\||\?\?|\+|\?)(?=[\s\0"'(])|(?<=[ ])(?:or|and|if|else|as)[ ])""")
 _OPENS_LIST = re.compile(r"""[\[({]{1,9}\0*["'`]""")
+_ADDED = re.compile(r"[ \t\0]*+(?:\+|\|\||\?\?|or\b)")
 _LITERAL = re.compile(r"""\0*(["'`])([^"'`\n\ue000]+)\1([\0 \t]*:)?""")
 _BRACKET = re.compile(r"""(["'`])[^"'`\n]*\1|[\[({]|[\])}]""")
 _JSON_SIGN = re.compile(r"""["'\[\]{}\n]""")
@@ -287,6 +288,8 @@ _LINE_REST = re.compile(r"""[ \t\0"'`*_:=>)\]}-]*+(?:""" + _IS + r"""[ ]?:?)?[ \
 _SIGNED = re.compile(r"[:=]|\s" + _IS + r"[\s\0]*\Z")
 _BLOCK = re.compile(r"[|>][+-]?\d?[ \t\0]*\n")
 _NEXT_LINE = re.compile(r"[\s\0]{0,200}+(?:```\w*[\s\0]{0,20}+)?(?:[-*+>] )?([^\n]{1,200})")
+# A line that is one word, below a name that ends its own line: `token:\n  - x`.
+_BELOW = re.compile(r"""(?:\n[ \t\0>|]*+){1,3}+(?:[-*+][ ])?[\0"'`]*+([^\s"'`|<>\0\ue000]{4,})[\0"'`,)\]}]*+[ \t]*+(?=\n|\Z)""")
 _TABLE_RULE = re.compile(r"\n[ \0]*+(?=[^\n]{0,200}--)[|+: \t─┼├┤-]*+\0*(?=\n|\Z)")
 
 # --- Commands with a password in a one-letter option ---
@@ -524,32 +527,34 @@ class _Finder:
         rest = _GOES_ON.match(self.text, after) if sign != "`" and not slashes else None
         return (start, rest.end(), rest.end()) if rest else (start, end, after)
 
-    def bracket(self, at: int) -> int | None:
-        """The end of the group that opens at `at`, if something near closes it."""
-        depth = 0
-        for part in _BRACKET.finditer(self.view, at, at + 2000):
+    def bracket(self, at: int, near: int = 2000) -> int | None:
+        """The end of the group that opens at `at`, if something near, and in the same string, closes it."""
+        closes, outer = [], self.strings.before(at)[1]
+        for part in _BRACKET.finditer(self.view, at, at + near):
             if part[0] in ("[", "(", "{"):
-                depth += 1
+                closes.append({"[": "]", "(": ")", "{": "}"}[part[0]])
             elif part[0] in ("]", ")", "}"):
-                depth -= 1
-                if not depth:
+                if closes.pop() != part[0]:
+                    return None
+                if not closes:
+                    inside = self.view[at + 1 : part.start()]
+                    if _ARGUMENTS_TEXT.sub("", inside).rstrip("\0 ").endswith(("'", '"', "`")):
+                        return None
+                    if outer is not None and any(self.slashes(at + 1 + m.start()) <= outer for m in re.finditer('"', inside)):
+                        return None
                     return part.end()
         return None
 
     def call(self, at: int) -> tuple[int, bool]:
         """The end of the call that begins at `at` (`getenv("X").strip()`), and whether it is the whole value."""
         view, end, whole, numbers = self.view, at, True, False
-        outer = self.strings.before(at)[1]
         while callee := _CALLEE.match(view, end):
             while view[callee.end() : callee.end() + 1] in ("(", "["):
                 opens = callee.end()
-                closes = self.bracket(opens)
-                if closes is None or view[opens] + view[closes - 1] not in ("()", "[]"):
+                closes = self.bracket(opens, 1000)
+                if closes is None:
                     return end, False
                 inside = view[opens + 1 : closes - 1]
-                # It does not go out of the string that has it inside.
-                if outer is not None and any(self.slashes(opens + 1 + m.start()) <= outer for m in re.finditer('"', inside)):
-                    return end, False
                 end = closes
                 rest = _ARGUMENTS_TEXT.sub("", inside)
                 # A name with digits, or a number with nothing quoted, is rather a piece of a password.
@@ -649,6 +654,13 @@ class _Finder:
         self.near(start, end, name)
         return end
 
+    def other_literals(self, at: int, after: int, name: str) -> int:
+        """Hides the literals that go on with the one that begins at `at`: `foo("x", "y")`, `"x" + "y"`."""
+        if self.view[at - 1] == "(":
+            closes = self.bracket(at - 1)
+            after = self.literals(after, closes, name) if closes else after
+        return self.literals(after, self.line_end(at), name) if _ADDED.match(self.view, after) else after
+
     def block(self, at: int, name: str) -> int:
         """A YAML block: the lines below with its indentation."""
         view, end = self.view, at
@@ -693,7 +705,7 @@ class _Finder:
             if kind == "ordinary" and not _worth_hiding(name, value, quoted=True):
                 return None
             self.hide(start, end, name)
-            return after
+            return after if kind == "ordinary" else self.other_literals(at, after, name)
         end_of_line = self.line_end(at)
         piece = at  # the end of a call that is only the beginning of the value
         if kind != "ordinary":
@@ -814,7 +826,13 @@ class _Finder:
             if word and _looks_like_key(word[0], joined):
                 self.hide_word(at - len(word[0]), at, name)
         read = self.direct(start, end, kind, name, before)
-        if read is not None or kind == "ordinary":
+        if read is not None:
+            return read
+        # Without a sign, the name has the line for itself: a commit can go below "quita el token".
+        rest = _LINE_REST.match(view, end, line_end + 1) if kind != "mention" else None
+        if rest and (_SIGNED.search(rest[0]) or re.search(r"""(?:\A|["'`])[\s\0#*_>|-]*\Z""", before)):
+            read = self.below(line_end, name)
+        if kind == "ordinary":
             return end if read is None else read
         # Between quotes it is a field: what comes before is another one, unless it is this one's value.
         if before[-1:] not in ('"', "'", "{", ",") or "value" in before.lower():
@@ -823,6 +841,14 @@ class _Finder:
         self.near(_EXTENSION.match(view, end).end(), min(line_end, end + 120), name)
         if _LINE_REST.match(view, end, line_end + 1):
             self.next_line(end, line_end, kind, name)
+        return end if read is None else read
+
+    def below(self, at: int, name: str) -> int | None:
+        """The keys below a name that ends its line at `at`, one in each line; returns where they end."""
+        end = None
+        while not _is_counted(name) and (line := _BELOW.match(self.view, at)) and _looks_like_key(line[1].strip(_EDGES), name):
+            self.hide_word(*line.span(1), name)
+            at = end = line.end()
         return end
 
     def next_line(self, end: int, line_end: int, kind: str, name: str) -> None:

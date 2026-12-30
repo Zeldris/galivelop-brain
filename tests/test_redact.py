@@ -734,6 +734,30 @@ class Digests(Cases):
             )
 
 
+    def test_a_digest_below_its_name(self):
+        for value in (HEX, UUID, HEX[:32]):
+            self.assertLoses(
+                [value],
+                (f"token\n{value}", f"token:\n{value}", f"**Token**\n\n`{value}`", f"TOKEN=\n{value}", f"API_KEY\n{value}",
+                 f"token:\n  - {value}", f"tokens:\n  - {X}\n  - {value}", f"clave:\n{value}\n",
+                 json.dumps({"t": f"token:\n{value}"}), json.dumps({"t": f"token\n  - {value}"}),
+                 json.dumps([[f'"token\n{value}"']])),
+            )  # fmt: skip
+
+    def test_a_digest_below_a_text_stays(self):
+        self.assertKeeps(
+            (
+                f"BR-5: quita el token\n{HEX}",
+                f"commit\n{HEX}",
+                json.dumps({"t": f"quita el token\n{HEX}"}),
+                f"token: ninguno\n{HEX}",
+                "token:\n  type: string\n  required: true",
+                "tokens:\n  - primero\n  - segundo",
+                f"max_tokens:\n{UUID}",
+            )
+        )
+
+
 class CallsAndReferences(Cases):
     def test_a_value_that_only_begins_like_one_is_hidden_whole(self):
         values = ("zorro(kpw)largo", "zorro(kpw)!largo", "zorro(horse)kpw(battery)largo", 'zorro["kpw"]largo', "zorro(kpw),largo")
@@ -774,6 +798,25 @@ class CallsAndReferences(Cases):
                 "password = this.form.password || null",
             )
         )
+
+
+    def test_every_literal_of_the_value(self):
+        self.assertLoses(
+            ["sindigitos", X],
+            (
+                f"password = foo('{X}') + 'sindigitos'",
+                f"password = '{X}' + 'sindigitos'",
+                f"password = foo('{X}', 'sindigitos')",
+                f'password = "{X}" + sal + "sindigitos"',
+                f"password = b'{X}' or b'sindigitos'",
+            ),
+        )
+        self.assertKeeps(("password = foo('') + bar(x)", 'f("password", x) + "casa"'))
+
+    def test_a_bracket_closed_out_of_its_string(self):
+        for value in ("(zorro:kpw", "{zorro:kpw", "[zorro:kpw", "zorro(kpw"):
+            for text in (f"PASSWORD={value}", f'"PASSWORD={value}"'):
+                self.assertLoses(["zorro", "kpw"], (text, json.dumps({"t": text}), json.dumps([[text]]), f"f({text!r})"))
 
 
 class WrittenLineBreaks(Cases):
