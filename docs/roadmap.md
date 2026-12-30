@@ -12,8 +12,8 @@ Un id `BR-<n>` nunca se reutiliza. Estados: `pendiente`, `en curso` y `hecho (fe
 |---|---|---|
 | BR-1 | Repo público, Galivelop-workflow 0.11.0, licencias y flujo de ramas | hecho (2026-12-30) |
 | BR-2 | DDD con la persona (`docs/ddd.md`): qué escucha, qué propone, cómo conversa, y el reparto en versiones | hecho (2026-12-30) |
-| BR-3 | Repo privado para los datos: qué va en él y cómo lo lee el cerebro | pendiente |
-| BR-4 | Alta del repo en `gvsd` y a qué anuncios se suscribe | pendiente |
+| BR-3 | Repo privado para los datos: qué va en él y cómo lo lee el cerebro | hecho (2026-12-30) |
+| BR-4 | Alta del repo en `gvsd` y a qué anuncios se suscribe | hecho (2026-12-30) |
 
 Las versiones siguientes salen de [ddd.md](ddd.md) §9, donde está cuándo se cierra cada una.
 

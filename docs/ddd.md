@@ -208,6 +208,11 @@ Skills para conversar: `gvbr-review` (`0.2.0`), `gvbr-idea` (`0.3.0` guarda, `0.
 | Registro (señales en crudo) | Solo en el disco de la máquina, fuera de cualquier repo (D-2) |
 | Recuerdos, respuestas e informes | Repo privado de datos (BR-3), filtrados (D-2) |
 | Índice de búsqueda | En local; se rehace cuando haga falta |
+| Dónde está el clon del repo de datos | Clave `data` de `~/.config/gvbr/config.json`, en la máquina |
+
+El repo de datos tiene `memories/`, `answers/`, `reports/` y `sources.json`, con la lista `gitAndTasksOnly`: los repos de los
+que no se leen las conversaciones (D-3). Si falta la configuración, el clon o esa lista, el cerebro se para y lo dice: no lee
+ninguna conversación sin saber cuáles están excluidas.
 
 ## 7. Permisos y privacidad
 

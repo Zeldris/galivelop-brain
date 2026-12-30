@@ -143,6 +143,9 @@ planea, decide y revisa. Esta línea es la autorización que piden las instrucci
   combinaciones y reutilización, y conversa con la persona para que mejore. El alcance por versiones, en `docs/roadmap.md`.
 - **Ramas:** rama de trabajo (`claude/<versión>-<tema>`) → PR → rama de versión (`v/<x.y.z>`) → PR → `main`. La de versión sale
   de `main`; la de trabajo, de la de versión. La fase 1 va en cada PR a la versión; la 2 y la 3, en el PR a `main`.
+- **Fusionar en la rama de versión no se pregunta:** con el CI en verde en el último commit del PR y la fase 1 hecha, se
+  fusiona y se dice. Solo se pregunta para ir a `main` (decisión de la persona, 2026-12-30).
 - **Este repo es público.** Nada privado entra en él: ni nombres ni contenido de repos privados, clientes, estrategia o
-  conversaciones con la persona. Eso irá a un repo privado aparte (BR-3); hasta que exista, no se guarda.
+  conversaciones con la persona. Eso va al repo privado de datos, cuyo clon local dice la clave `data` de
+  `~/.config/gvbr/config.json`; su nombre tampoco se escribe aquí.
 - Los demás repos se leen, nunca se modifican desde aquí: lo que se les pida va por `gvsd`.
