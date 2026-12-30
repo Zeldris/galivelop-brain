@@ -9,9 +9,9 @@
 | Campo | Valor |
 |---|---|
 | **Rama** | `claude/0.2.0-registro` (sale de `v/0.2.0`, que sale de `main`) |
-| **Fase / tarea** | BR-5, escrito y con tests: paquete `gvbr/` (`registry.py`, `redact.py`, `cli.py` con `gvbr forget`). Falta su revisión (fase 1) y el PR a `v/0.2.0`. Presupuesto de compactaciones: 1 |
+| **Fase / tarea** | BR-5: escrito y subido (`2e1f477`, CI en verde), pero su revisión da «no publicar»: 8 graves y 14 medios. Se arreglan ahora, con dos subagentes: el filtro (`redact.py`) y el registro (`registry.py`, `cli.py`). Decidido: id de señal aleatorio; una señal es la misma si coinciden fuente, repo, clave, fecha y contenido; el filtro tapa lo que tenga pinta de clave cerca de un nombre secreto. Los leves, en pendientes. Presupuesto de compactaciones: 1 |
 | **Último punto estable** | `ebffc49`: PR #6 (`v/0.1.0`) fusionado en `main`, con el CI en verde y la etiqueta `v0.1.0` |
-| **Siguiente paso** | Revisar el diff de BR-5 contra `origin/v/0.2.0`, arreglar lo grave o medio, y PR a `v/0.2.0`. Después, BR-6 |
+| **Siguiente paso** | Cerrar los arreglos de la revisión de BR-5 (commit con `Findings: 23`), revisar solo ese diff y PR a `v/0.2.0`. No fusionar antes: hay fugas del filtro y un fallo de bloqueo que puede corromper la base. Después, BR-6 |
 | **Check** | `bash .claude/gw/scripts/check.sh`: verde |
 
 ## Para la próxima publicación
