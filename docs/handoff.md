@@ -8,10 +8,10 @@
 
 | Campo | Valor |
 |---|---|
-| **Rama** | `claude/0.2.0-registro` (sale de `v/0.2.0`, que sale de `main`) |
-| **Fase / tarea** | BR-5: hecho y revisado (cuatro rondas; la última, acotada por Q-18). El filtro tapa todo lo que tapaba antes de los arreglos, salvo la lista de `test_all_that_may_be_read_now_and_was_hidden_before`; las fugas conocidas que quedan, en `pending.md`. PR a `v/0.2.0` abierto. Presupuesto de compactaciones: 1 |
+| **Rama** | `claude/0.2.0-escucha` (sale de `v/0.2.0`, que sale de `main`) |
+| **Fase / tarea** | BR-6 (`gvbr listen` y `gvbr coverage`): sin empezar. BR-5 está fusionado en `v/0.2.0` (PR #7, CI en verde); las fugas conocidas del filtro, en `pending.md` |
 | **Último punto estable** | `ebffc49`: PR #6 (`v/0.1.0`) fusionado en `main`, con el CI en verde y la etiqueta `v0.1.0` |
-| **Siguiente paso** | Con el CI en verde, fusionar el PR de BR-5 en `v/0.2.0` (no se pregunta). Después, BR-6 en una rama nueva, `claude/0.2.0-escucha`, que sale de `v/0.2.0` |
+| **Siguiente paso** | Empezar BR-6: leer `docs/ddd.md` §3.1 y las invariantes I-5, I-7 e I-8, estimar el presupuesto de compactaciones y partir la tarea por fuentes (git, conversaciones, `gvsd`, documentos del flujo, GitHub). Antes de que entren datos reales, cerrar la fuga de las listas en varias líneas (`API_KEYS=(`, en `pending.md`) |
 | **Check** | `bash .claude/gw/scripts/check.sh`: verde |
 
 ## Para la próxima publicación
