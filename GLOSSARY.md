@@ -27,4 +27,15 @@ mantiene al día (skill `domain-modeling`). El flujo nunca sobrescribe este arch
 
 ## Términos del proyecto
 
-<!-- **Término**: definición, y dónde vive en el código. -->
+El significado completo de cada uno está en [docs/ddd.md](docs/ddd.md) §2.
+
+- **Señal** (`signal`): algo que pasó en un repo, tal como se recogió. No se modifica.
+- **Recuerdo** (`memory`): lo que se saca de una o varias señales, con su origen. Se puede rehacer.
+- **Pedido** (`ask`): algo que la persona pidió. No es la Petición de `gvsd`, que va de repo a repo.
+- **Decisión** (`decision`), **Idea** (`idea`) y **Preferencia** (`preference`): los otros tipos de recuerdo.
+- **Cobertura** (`coverage`): hasta cuándo se ha escuchado cada fuente y qué no se ve.
+- **Desvío** (`drift`): algo que no cuadra y se puede enseñar.
+- **Corazonada** (`hunch`): lo que el cerebro intuye, con pruebas y confianza.
+- **Respuesta** (`verdict`): lo que la persona dice de un desvío o una corazonada.
+- **Revisión** (`review`): una pasada por todo el taller, con su informe.
+- **Espejo** (`mirror`): conversación sobre cómo trabaja la persona, con ejemplos suyos.

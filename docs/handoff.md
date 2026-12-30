@@ -8,10 +8,10 @@
 
 | Campo | Valor |
 |---|---|
-| **Rama** | `claude/0.1.0-gw-init` (sale de `v/0.1.0`) |
-| **Fase / tarea** | BR-1: instalar Galivelop-workflow |
-| **Último punto estable** | Galivelop-workflow 0.11.0 instalado, con licencias, roadmap y reglas del proyecto |
-| **Siguiente paso** | Fusionar el PR de BR-1 en `v/0.1.0` y empezar BR-2, el diseño con la persona, en una sesión nueva |
+| **Rama** | `claude/0.1.0-ddd` (sale de `v/0.1.0`) |
+| **Fase / tarea** | BR-2 cerrada: `docs/ddd.md` aprobado por la persona, con sus nueve decisiones |
+| **Último punto estable** | `92fff1f`: PR #1 (BR-1) fusionado en `v/0.1.0`, con el CI en verde |
+| **Siguiente paso** | Fusionar en `v/0.1.0` el PR del DDD cuando la persona lo confirme; después BR-3 (repo privado de datos) y BR-4 (alta en `gvsd`), también con su permiso |
 | **Check** | `python3 .claude/gw/scripts/config.py validate`, `python3 .claude/gw/scripts/md-links.py`, `python3 .claude/gw/scripts/agent-map.py`, `python3 .claude/gw/scripts/ci-local.py --validate`, `python3 .claude/gw/scripts/tests-after-main.py`, `python3 .claude/gw/scripts/handoff.py preflight`: verde |
 
 ## Para la próxima publicación
@@ -22,6 +22,7 @@
 
 1. 2026-12-30 — BR-1: repo público y flujo instalado. Decidido por la persona: lo privado va a un repo aparte, sin firmas de
    Claude, licencia doble y ramas de trabajo → versión → `main`.
+2. 2026-12-30 — BR-2: DDD aprobado, con nueve decisiones; términos en el glosario y versiones hasta `1.0.0` en el roadmap.
 
 ## Pendiente
 
