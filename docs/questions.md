@@ -122,28 +122,36 @@ file (format: header of scripts/questions.py). Answer by number: `questions.py a
 
 ## Q-14
 - Refs: BR-1
-- Status: open
+- Status: answered
 - Asked: 2026-12-30
 - Question: Retro 0.1.0, P1: ¿se quita la lista del check copiada en seis sitios y se deja check.sh como única orden?
 - Recommendation: Sí
+- Answer: sí
+- Answered: 2026-12-30
 
 ## Q-15
 - Refs: BR-2
-- Status: open
+- Status: answered
 - Asked: 2026-12-30
 - Question: Retro 0.1.0, P2: ¿las decisiones nuevas se apuntan en docs/ddd.md (clave decisionsFile)?
 - Recommendation: Sí
+- Answer: sí
+- Answered: 2026-12-30
 
 ## Q-16
 - Refs: BR-1
-- Status: open
+- Status: answered
 - Asked: 2026-12-30
 - Question: Retro 0.1.0, P3: ¿se guardan las cifras de gasto en .claude/gw/gw-opt-tokens.md?
 - Recommendation: Sí
+- Answer: sí
+- Answered: 2026-12-30
 
 ## Q-17
 - Refs: BR-1
-- Status: open
+- Status: answered
 - Asked: 2026-12-30
 - Question: ¿Se lleva v/0.1.0 a main cuando el CI esté en verde, con la etiqueta v0.1.0?
 - Recommendation: Sí
+- Answer: sí
+- Answered: 2026-12-30

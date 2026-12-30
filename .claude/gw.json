@@ -505,7 +505,7 @@
       "gh": 10
     }
   },
-  "decisionsFile": "docs/records/decisions.md",
+  "decisionsFile": "docs/ddd.md",
   "wholeReadSkipExtensions": [
     ".png",
     ".jpg",
