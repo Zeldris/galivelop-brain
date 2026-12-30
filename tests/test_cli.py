@@ -60,6 +60,35 @@ class Forget(unittest.TestCase):
             registry.add([Signal("chat", "demo", "m1", "message", "2026-12-30T11:00:00Z", "rojo \x1b[31m")])
         self.assertNotIn("\x1b", self.run_cli("forget", "--match", "rojo").stdout)
 
+    def test_text_that_is_not_valid_unicode_can_be_shown_and_forgotten(self):
+        with Registry(self.path) as registry:
+            registry.add([Signal(*["a\udcff"] * 4, "2026-12-30T11:00:00Z", "roto \udcff")])
+        shown = self.run_cli("forget", "--match", "a\udcff")
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertIn("a\ufffd/a\ufffd  a\ufffd  roto \ufffd", shown.stdout)
+        done = self.run_cli("forget", "--match", "a\udcff", "--yes", "--json")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout)["signals"][0]["key"], "a\udcff")
+        self.assertEqual(self.left(), [])
+
+    def test_a_very_nested_body_can_be_shown_and_forgotten(self):
+        body = "fondo"
+        for _ in range(3000):
+            body = [body]
+        with Registry(self.path) as registry:
+            registry.add([Signal("chat", "demo", "deep", "message", "2026-12-30T11:00:00Z", body)])
+        self.assertEqual(self.run_cli("forget", "--match", "fondo").returncode, 0)
+        done = self.run_cli("forget", "--match", "fondo", "--yes", "--json")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.left(), [])
+
+    def test_json_does_not_show_the_hash_of_the_content(self):
+        self.fill()
+        (shown,) = json.loads(self.run_cli("forget", "--match", "otra", "--json").stdout)["signals"]
+        fields = {"source", "repo", "key", "kind", "happened_at", "body", "id", "seq", "heard_at"}
+        self.assertEqual(set(shown), fields)
+        self.assertEqual(len(shown["id"]), 32)
+
     def test_with_yes_it_forgets(self):
         self.fill()
         done = self.run_cli("forget", "--match", "llave", "--yes")

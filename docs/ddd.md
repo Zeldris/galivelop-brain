@@ -249,7 +249,7 @@ Cada una con un test que falla si se rompe.
 
 | Id | Invariante |
 |---|---|
-| I-1 | Escuchar dos veces no duplica señales |
+| I-1 | Escuchar dos veces no duplica señales: es la misma si coinciden fuente, repo, clave, fecha de la fuente y contenido |
 | I-2 | Una señal no cambia después de guardarse; solo `forget` la borra |
 | I-3 | Todo recuerdo, desvío y corazonada cita al menos una señal que existe |
 | I-4 | Borrar los recuerdos y rehacerlos no toca el registro ni las respuestas de la persona |

@@ -9,9 +9,9 @@
 | Campo | Valor |
 |---|---|
 | **Rama** | `claude/0.2.0-registro` (sale de `v/0.2.0`, que sale de `main`) |
-| **Fase / tarea** | BR-5: escrito y subido (`2e1f477`, CI en verde), pero su revisión da «no publicar»: 8 graves y 14 medios. Se arreglan ahora, con dos subagentes: el filtro (`redact.py`) y el registro (`registry.py`, `cli.py`). Decidido: id de señal aleatorio; una señal es la misma si coinciden fuente, repo, clave, fecha y contenido; el filtro tapa lo que tenga pinta de clave cerca de un nombre secreto. Los leves, en pendientes. Presupuesto de compactaciones: 1 |
+| **Fase / tarea** | BR-5: escrito, y su revisión dio «no publicar» (8 graves y 14 medios). El registro (`registry.py`) ya está arreglado, con tests: bloqueos, cuerpos muy anidados, id aleatorio, identidad con fecha, NFC y los cuatro campos filtrados. Falta el filtro (`redact.py`), en marcha con un subagente: hallazgos 2 a 7 y 9 a 17, más tapar entero el objeto JSON que cuelga de un nombre secreto cuando va como texto. Los leves, en pendientes. Presupuesto de compactaciones: 1 |
 | **Último punto estable** | `ebffc49`: PR #6 (`v/0.1.0`) fusionado en `main`, con el CI en verde y la etiqueta `v0.1.0` |
-| **Siguiente paso** | Cerrar los arreglos de la revisión de BR-5 (commit con `Findings: 23`), revisar solo ese diff y PR a `v/0.2.0`. No fusionar antes: hay fugas del filtro y un fallo de bloqueo que puede corromper la base. Después, BR-6 |
+| **Siguiente paso** | Cerrar el arreglo del filtro (commit con `Findings: 15`), revisar solo el diff desde `6963ca5` y PR a `v/0.2.0`. No fusionar antes: el filtro aún deja pasar formas corrientes de contraseña. Después, BR-6 |
 | **Check** | `bash .claude/gw/scripts/check.sh`: verde |
 
 ## Para la próxima publicación

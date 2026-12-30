@@ -7,7 +7,10 @@ marked. What is on disk is the original, secrets included; everything read from 
 import hashlib
 import json
 import os
+import secrets
 import sqlite3
+import threading
+import unicodedata
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -19,13 +22,20 @@ from gvbr.redact import redact, redact_text
 _VERSION = 1
 _MIN_PREFIX = 6
 _PAGE = 500
+_MAX_DEPTH = 100
 _COLUMNS = "seq, id, source, repo, key, kind, happened_at, heard_at, body"
 
+# One thread at a time creates the file: closing it drops every lock this process has on it, SQLite's too.
+_CREATING = threading.Lock()
+
+# `content` is the hash that tells whether a signal is known. It never leaves this module: with it and the filtered text,
+# a short secret could be guessed. The texts are kept as JSON, which has room for what is not valid Unicode.
 # `forgotten` keeps a hash, never the content: enough not to hear again what the person asked to forget.
 _SCHEMA = (
     """CREATE TABLE signals (
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
         id TEXT NOT NULL UNIQUE,
+        content TEXT NOT NULL UNIQUE,
         thing TEXT NOT NULL,
         source TEXT NOT NULL,
         repo TEXT NOT NULL,
@@ -38,7 +48,7 @@ _SCHEMA = (
     "CREATE INDEX signals_thing ON signals (thing)",
     "CREATE TABLE forgotten (thing TEXT PRIMARY KEY, forgotten_at TEXT NOT NULL)",
     """CREATE TRIGGER signals_add BEFORE INSERT ON signals
-        WHEN EXISTS (SELECT 1 FROM signals WHERE id = NEW.id)
+        WHEN EXISTS (SELECT 1 FROM signals WHERE content = NEW.content)
           OR EXISTS (SELECT 1 FROM forgotten WHERE thing = NEW.thing)
         BEGIN SELECT RAISE(IGNORE); END""",
     """CREATE TRIGGER signals_never_change BEFORE UPDATE ON signals
@@ -68,7 +78,10 @@ class Signal:
 
     `key` names the thing inside its source and repo (a commit's sha, a message's id). `forget` forgets the thing, with
     all its versions, for good: for something that keeps changing, such as a document, put the version in the key.
+    `happened_at` is the date the source gives, never the time of listening: it is part of what makes a signal the same
+    one, so each listening would add it again.
     `body` is any JSON value; decoded data is filtered and searched better than a string of raw JSON.
+    What is nested deeper than `_MAX_DEPTH` is kept as its JSON text.
     """
 
     source: str
@@ -83,12 +96,75 @@ class Signal:
 
     def __post_init__(self):
         for name in ("source", "repo", "key", "kind", "happened_at"):
-            if not getattr(self, name):
-                raise ValueError(f"a signal needs its {name}")
+            value = getattr(self, name)
+            if not value or not isinstance(value, str):
+                raise ValueError(f"a signal needs its {name}, as text")
         when = datetime.fromisoformat(self.happened_at)
         if when.tzinfo is None:
             raise ValueError("happened_at needs its time zone")
         object.__setattr__(self, "happened_at", when.astimezone(timezone.utc).isoformat())
+
+
+def _members(value, in_order: bool) -> Iterator[tuple[str, object]]:
+    """Each value inside a list or dict, with the JSON text that goes before it."""
+    if isinstance(value, dict):
+        items = sorted(value.items(), key=lambda item: str(item[0])) if in_order else value.items()
+        # `{"key": 0}` without its ends: json decides how a key that is not text is written.
+        pairs = ((json.dumps({key: 0}, ensure_ascii=False)[1:-2], inner) for key, inner in items)
+    else:
+        pairs = (("", inner) for inner in value)
+    for n, (before, inner) in enumerate(pairs):
+        yield (", " if n else "") + before, inner
+
+
+def _shallow(body):
+    """The JSON value of `body`, with what is deeper than `_MAX_DEPTH` as its JSON text. No recursion: any depth works."""
+    out: list[str] = []
+    inside = set()
+    # What is open: its members left, how it closes, its identity and where it starts in `out`.
+    pending = [(iter([("", body)]), "", None, 0)]
+    while pending:
+        members, closing, identity, start = pending[-1]
+        before, value = next(members, (None, None))
+        if before is None:
+            out.append(closing)
+            inside.discard(identity)
+            pending.pop()
+            if len(pending) == _MAX_DEPTH + 1:
+                out[start:] = [json.dumps("".join(out[start:]), ensure_ascii=False)]
+            continue
+        out.append(before)
+        if not isinstance(value, (dict, list, tuple)):
+            out.append(json.dumps(value, ensure_ascii=False))
+            continue
+        if id(value) in inside:
+            raise ValueError("a body that contains itself is not JSON")
+        inside.add(id(value))
+        start = len(out)
+        opening, closing = "{}" if isinstance(value, dict) else "[]"
+        out.append(opening)
+        # Inside the text the order of the fields would count, so it is always the same.
+        pending.append((_members(value, in_order=len(pending) > _MAX_DEPTH), closing, id(value), start))
+    return json.loads("".join(out))
+
+
+def _row(signal: Signal, heard_at: str) -> tuple:
+    thing = (signal.source, signal.repo, signal.key)
+    body = _shallow(signal.body)
+    return (
+        secrets.token_hex(16),
+        _hash(*thing, signal.happened_at, body),
+        _hash(*thing),
+        *map(json.dumps, (*thing, signal.kind)),
+        signal.happened_at,
+        heard_at,
+        json.dumps(body),
+    )
+
+
+def _folded(text: str) -> str:
+    """For comparing: the same for any case and for any way of writing an accent."""
+    return unicodedata.normalize("NFC", text).casefold()
 
 
 def _strings(value) -> Iterator[str]:
@@ -104,11 +180,12 @@ def _strings(value) -> Iterator[str]:
 
 
 def _clean(row: tuple) -> Signal:
-    seq, id_, source, repo, key, kind, happened_at, heard_at, body = row
+    seq, id_, *texts, happened_at, heard_at, body = row
+    source, repo, key, kind = (redact_text(json.loads(text)) for text in texts)
     return Signal(
         source=source,
-        repo=redact_text(repo),
-        key=redact_text(key),
+        repo=repo,
+        key=key,
         kind=kind,
         happened_at=happened_at,
         body=redact(json.loads(body)),
@@ -126,7 +203,12 @@ class Registry:
         path.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(path.parent, 0o700)
         # Created here, not by SQLite, so that it is never readable by others, not even for a moment.
-        os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))
+        # An existing file is never opened here: closing it would drop the locks of the other connections.
+        with _CREATING:
+            try:
+                os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+            except FileExistsError:
+                pass
         os.chmod(path, 0o600)
         self._db = sqlite3.connect(path, timeout=30, isolation_level=None)
         try:
@@ -169,25 +251,12 @@ class Registry:
         """Adds the new ones, all or none, and says how many. Known and forgotten ones are skipped."""
         heard_at = _now()
         # Read before the transaction: a slow source must not keep other writers waiting.
-        rows = [
-            (
-                _hash(s.source, s.repo, s.key, s.body),
-                _hash(s.source, s.repo, s.key),
-                s.source,
-                s.repo,
-                s.key,
-                s.kind,
-                s.happened_at,
-                heard_at,
-                json.dumps(s.body),
-            )
-            for s in signals
-        ]
+        rows = [_row(signal, heard_at) for signal in signals]
         with self._transaction():
             before = self._db.total_changes
             self._db.executemany(
-                "INSERT INTO signals (id, thing, source, repo, key, kind, happened_at, heard_at, body)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO signals (id, content, thing, source, repo, key, kind, happened_at, heard_at, body)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 rows,
             )
             return self._db.total_changes - before
@@ -207,11 +276,11 @@ class Registry:
 
     def matching(self, text: str) -> Iterator[Signal]:
         """Signals whose key or body has this text, whatever the case. It looks in the original, secrets included."""
-        wanted = text.strip().casefold()
+        wanted = _folded(text.strip())
         if not wanted:
             raise ValueError("empty text to look for")
         for row in self._rows():
-            if any(wanted in s.casefold() for s in (row[4], *_strings(json.loads(row[8])))):
+            if any(wanted in _folded(s) for s in (json.loads(row[4]), *_strings(json.loads(row[8])))):
                 yield _clean(row)
 
     def get(self, prefix: str) -> Signal:
