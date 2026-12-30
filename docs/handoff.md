@@ -8,10 +8,10 @@
 
 | Campo | Valor |
 |---|---|
-| **Rama** | `claude/0.1.0-gw-init` (sale de `v/0.1.0`) |
-| **Fase / tarea** | BR-1: instalar Galivelop-workflow |
-| **Último punto estable** | Galivelop-workflow 0.11.0 instalado, con licencias, roadmap y reglas del proyecto |
-| **Siguiente paso** | Fusionar el PR de BR-1 en `v/0.1.0` y empezar BR-2, el diseño con la persona, en una sesión nueva |
+| **Rama** | `claude/0.1.0-ddd` (sale de `v/0.1.0`) |
+| **Fase / tarea** | BR-2: DDD. En curso la lectura de los demás repos (qué hacen, qué se repite, qué señales dejan); sin borrador todavía |
+| **Último punto estable** | `92fff1f`: PR #1 (BR-1) fusionado en `v/0.1.0`, con el CI en verde |
+| **Siguiente paso** | Escribir el borrador de `docs/ddd.md` con lo leído y pasar a la persona las preguntas numeradas; si la lectura se perdió, repetirla |
 | **Check** | `python3 .claude/gw/scripts/config.py validate`, `python3 .claude/gw/scripts/md-links.py`, `python3 .claude/gw/scripts/agent-map.py`, `python3 .claude/gw/scripts/ci-local.py --validate`, `python3 .claude/gw/scripts/tests-after-main.py`, `python3 .claude/gw/scripts/handoff.py preflight`: verde |
 
 ## Para la próxima publicación
