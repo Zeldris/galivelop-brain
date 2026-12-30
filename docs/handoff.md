@@ -8,21 +8,23 @@
 
 | Campo | Valor |
 |---|---|
-| **Rama** | `claude/0.1.0-ddd` (sale de `v/0.1.0`) |
-| **Fase / tarea** | BR-2 cerrada: `docs/ddd.md` aprobado por la persona, con sus nueve decisiones |
-| **Último punto estable** | `92fff1f`: PR #1 (BR-1) fusionado en `v/0.1.0`, con el CI en verde |
-| **Siguiente paso** | Fusionar en `v/0.1.0` el PR del DDD cuando la persona lo confirme; después BR-3 (repo privado de datos) y BR-4 (alta en `gvsd`), también con su permiso |
+| **Rama** | `claude/0.1.0-data-gvsd` (sale de `v/0.1.0`) |
+| **Fase / tarea** | BR-3 y BR-4 cerradas: repo privado de datos creado y alta en `gvsd` como `brain`, suscrito a `gw` y `shared-dealer` |
+| **Último punto estable** | `1af9687`: PR #2 (BR-2) fusionado en `v/0.1.0`, con el CI en verde |
+| **Siguiente paso** | Fusionar en `v/0.1.0` el PR de BR-3 y BR-4 con el CI en verde, sin preguntar; después, el PR de `v/0.1.0` a `main`: fases 2 y 3 de `AGENTS.md`, con confirmación de la persona. Falta su respuesta a Q-13 |
 | **Check** | `python3 .claude/gw/scripts/config.py validate`, `python3 .claude/gw/scripts/md-links.py`, `python3 .claude/gw/scripts/agent-map.py`, `python3 .claude/gw/scripts/ci-local.py --validate`, `python3 .claude/gw/scripts/tests-after-main.py`, `python3 .claude/gw/scripts/handoff.py preflight`: verde |
 
 ## Para la próxima publicación
 
-`v/0.1.0`: espera a cerrar BR-2, BR-3 y BR-4.
+`v/0.1.0`: tareas cerradas; falta el PR a `main` (retro presentada y marca de revisión).
 
 ## Hecho (5 últimas)
 
 1. 2026-12-30 — BR-1: repo público y flujo instalado. Decidido por la persona: lo privado va a un repo aparte, sin firmas de
    Claude, licencia doble y ramas de trabajo → versión → `main`.
 2. 2026-12-30 — BR-2: DDD aprobado, con nueve decisiones; términos en el glosario y versiones hasta `1.0.0` en el roadmap.
+3. 2026-12-30 — BR-3 y BR-4: repo privado de datos y alta en `gvsd`. La persona decide que fusionar en la rama de versión no se
+   pregunta si el CI está en verde; ir a `main`, sí.
 
 ## Pendiente
 

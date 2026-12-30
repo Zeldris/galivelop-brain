@@ -83,3 +83,37 @@ file (format: header of scripts/questions.py). Answer by number: `questions.py a
 - Recommendation: Sí, con ejemplos y solo en esa conversación
 - Answer: ok
 - Answered: 2026-12-30
+
+## Q-10
+- Refs: BR-3
+- Status: answered
+- Asked: 2026-12-30
+- Question: ¿Se crea el repo privado de datos?
+- Recommendation: Sí: recuerdos filtrados, respuestas, informes y la lista de repos con datos de clientes; el registro en crudo, no
+- Answer: ok
+- Answered: 2026-12-30
+
+## Q-11
+- Refs: BR-4
+- Status: answered
+- Asked: 2026-12-30
+- Question: ¿Alta en gvsd con el nombre corto brain?
+- Recommendation: Sí, suscrito solo a gw y shared-dealer
+- Answer: ok
+- Answered: 2026-12-30
+
+## Q-12
+- Refs: BR-2
+- Status: answered
+- Asked: 2026-12-30
+- Question: ¿Se fusiona el PR #2 en v/0.1.0?
+- Recommendation: Sí
+- Answer: sí; con el CI en verde se fusiona sin preguntar y solo se pregunta para ir a main
+- Answered: 2026-12-30
+
+## Q-13
+- Refs: BR-3
+- Status: open
+- Asked: 2026-12-30
+- Question: ¿Es correcta la lista de repos con datos de clientes (gitAndTasksOnly, en el repo privado)?
+- Recommendation: Sí: tres repos, puestos por su nombre o descripción
